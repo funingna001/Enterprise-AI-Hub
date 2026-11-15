@@ -1,0 +1,25 @@
+# 本地配置：保留示例，忽略真实配置及其变体。
+.env
+.env.*
+!.env.example
+
+# Python 环境、缓存及测试产物。
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# 前端依赖和构建产物。
+node_modules/
+dist/
+
+# 本地日志、编辑器及操作系统文件。
+*.log
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
