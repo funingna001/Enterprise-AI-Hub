@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,4 +24,22 @@ class Settings(BaseSettings):
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
+    )
+
+
+class DatabaseSettings(BaseSettings):
+    """仅在使用数据库时加载，避免缺少凭据影响应用健康接口。"""
+
+    host: str = Field(default="127.0.0.1", min_length=1)
+    port: int = Field(default=3306, ge=1, le=65535)
+    name: str = Field(min_length=1)
+    user: str = Field(min_length=1)
+    password: SecretStr = Field(min_length=1)
+
+    model_config = SettingsConfigDict(
+        env_prefix="DB_",
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
     )

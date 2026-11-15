@@ -8,19 +8,22 @@
 
 - Day 1 第 1 阶段已完成：FastAPI 健康接口、环境配置、自动测试和后端启动说明。
 - 第 2 阶段已完成：Vue 3 + Vite + Element Plus 首页、跨域配置及前后端真实联通。
-- 第 3 阶段已实现，等待验收：干净环境复现、完善 Windows 文档、本地 Git 初始化及忽略规则检查。
+- 第 3 阶段已完成：干净环境复现、完善 Windows 文档、本地 Git 初始化及忽略规则检查。
+- Day 2 步骤 1 已完成：独立 MySQL 配置、SQLAlchemy Engine/Session 和真实 MySQL 只读连接检查。
+- Day 2 步骤 2 已完成：三张业务表、约束与关系、结构预检查及显式安全初始化。
+- Day 2 步骤 3 已实现，等待验收：演示数据清单、安全重复填充、只读 ORM 查询与事务回滚测试。
 
-当前没有登录、业务数据库连接、业务表、演示员工、RAG 或 Agent。`GET /health` 仅表示应用可以响应 HTTP 请求，不表示 MySQL、模型服务或其他依赖健康。`APP_ENV` 当前用于标记运行环境，不会自动启用认证或其他安全能力。
+当前提供 MySQL 连接检查、业务表初始化、演示数据填充和只读查询示例。开发库中有 2 个演示部门、2 名演示员工和 3 个演示任务；所有演示身份都不是登录认证。尚未实现业务 API、登录、RAG 或 Agent。`GET /health` 仅表示应用可以响应 HTTP 请求，不表示 MySQL、模型服务或其他依赖健康。`APP_ENV` 当前用于标记运行环境，不会自动启用认证或其他安全能力。
 
 ## 技术与边界
 
 - 后端：Python、FastAPI、Pydantic、Pydantic Settings。
 - 测试：pytest、HTTPX、FastAPI TestClient。
-- 后续数据库：MySQL、SQLAlchemy。
+- 数据库：MySQL、SQLAlchemy、PyMySQL；ORM 模型映射部门、员工和任务三张表。
 - 前端：Vue 3、Vite、Element Plus；使用原生 `fetch`，只通过 API 访问后端。
 - 后续 AI：RAG 与 Agent 通过清晰接口扩展；Agent 通过受控工具调用业务服务，不直接执行任意 SQL。
 
-后续业务遵循 API → Service → Model / DB 的调用关系。健康接口没有业务流程和数据库操作，因此本阶段不增加 Service、Model、DB 的空实现。
+后续业务遵循 API → Service → Model / DB 的调用关系。当前已有实际 Model / DB 模块，业务 API 和 Service 随后续业务逐步增加；初始化通过显式 CLI 执行，应用启动不会自动建表。
 
 ## 当前目录
 
@@ -37,11 +40,26 @@ Enterprise AI Hub/
 │   │   ├── main.py            # 创建应用、注册跨域中间件和路由
 │   │   ├── api/health.py      # HTTP 健康检查接口
 │   │   ├── core/config.py     # 读取环境变量及项目根 .env
+│   │   ├── db/session.py      # 按需创建 Engine 和 Session 工厂
+│   │   ├── db/base.py         # ORM 模型基类
+│   │   ├── db/initialize.py   # 结构预检查与缺失表创建
+│   │   ├── db/demo_data.py    # 带标记的固定演示清单
+│   │   ├── db/seed.py         # 全清单检查及事务填充
+│   │   ├── models/department.py
+│   │   ├── models/employee.py
+│   │   ├── models/task.py
 │   │   └── schemas/health.py  # 声明响应数据结构
 │   ├── tests/
 │   │   ├── test_health.py
 │   │   ├── test_config.py
-│   │   └── test_cors.py
+│   │   ├── test_cors.py
+│   │   ├── test_db_config.py
+│   │   ├── test_db_initialization.py
+│   │   ├── test_mysql_models.py
+│   │   ├── test_demo_seed.py
+│   │   └── test_query_examples.py
+│   ├── scripts/db.py          # 显式检查、初始化、填充与查询命令
+│   ├── scripts/query_examples.py
 │   ├── pytest.ini
 │   ├── requirements.txt
 │   └── requirements-dev.txt
@@ -58,7 +76,7 @@ Enterprise AI Hub/
         └── api/health.js      # 健康请求、超时及响应校验
 ```
 
-Python 包目录包含 `__init__.py`。后续需要实际业务时再增加 `services/`、`models/`、`db/`。`frontend/node_modules/` 和 `frontend/dist/` 是本地产物，已被忽略。
+Python 包目录包含 `__init__.py`。后续实现业务时再增加 `services/`。`frontend/node_modules/` 和 `frontend/dist/` 是本地产物，已被忽略。
 
 ## 新机器使用前的准备
 
@@ -69,7 +87,7 @@ Python 包目录包含 `__init__.py`。后续需要实际业务时再增加 `ser
 | npm | 11.19.0 | `npm.cmd --version` |
 | Git | 2.55.0.windows.3 | `git --version` |
 
-当前健康检查无需 MySQL 账号或业务库；MySQL 将在后续业务阶段接入。安装依赖需要访问 PyPI 和 npm registry。
+当前 `/health` 无需 MySQL 账号或业务库。单独运行数据库连接检查时，需要已存在的 MySQL 数据库和可访问该库的账号；本步骤不自动建库、建表或创建账号。安装依赖需要访问 PyPI 和 npm registry。
 
 以下示例使用本机项目路径和 Python 安装路径。换电脑时需要替换这两处路径，再按顺序执行；每个新 PowerShell 窗口都应先进入项目根目录。存在多个 Python 时，直接指定解释器，避免使用到不同版本。
 
@@ -126,7 +144,7 @@ if (-not (Test-Path -LiteralPath '.\.env')) {
 
 配置优先级：进程环境变量 → 项目根目录 `.env` → 代码默认值。`.env` 路径由配置文件位置确定，不依赖当前工作目录。修改 `.env` 后请重启后端。
 
-真实 `.env` 被 `.gitignore` 忽略，示例文件仅提供非敏感默认值。未来数据库密码和模型密钥通过环境变量配置，不提交到仓库。
+真实 `.env` 被 `.gitignore` 忽略，示例文件仅提供非敏感默认值。数据库密码和未来模型密钥通过本地配置或环境变量读取，不提交到仓库。
 
 ### 5. 启动后端
 
@@ -181,7 +199,266 @@ Set-Location -LiteralPath '.\backend'
 & '.\.venv\Scripts\python.exe' -m pytest -q
 ```
 
-当前 11 项测试覆盖健康接口响应、配置优先级、允许和未知来源的跨域响应、预检请求及来源配置覆盖。配置测试使用临时文件，不修改真实 `.env`。
+默认测试包含 56 项普通测试与 15 项默认跳过的真实 MySQL 测试。普通测试覆盖健康接口、配置、跨域、连接管理、模型、结构检查、演示填充与查询，不连接 MySQL；真实数据库测试必须按步骤 2 说明显式启用。
+
+## Day 2 步骤 1：MySQL 连接检查
+
+### 1. 安装新增依赖
+
+更新代码后，在项目根目录执行已有的依赖安装命令即可：
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub'
+& '.\backend\.venv\Scripts\python.exe' -m pip install --index-url https://pypi.org/simple -r '.\backend\requirements-dev.txt'
+& '.\backend\.venv\Scripts\python.exe' -m pip check
+```
+
+本步骤固定 SQLAlchemy 2.1.8、PyMySQL 1.2.4，并包含 `PyMySQL[rsa]` 所需的认证依赖，以支持 MySQL 8 常见认证方式。原有运行、测试依赖版本保持不变。
+
+### 2. 在本地填写数据库配置
+
+已在根目录不存在 `.env` 时从示例创建模板，模板密码为空。已有 `.env` 不会自动覆盖；缺少字段时请按 `.env.example` 手动补充。
+
+| 配置项 | 示例或默认值 | 说明 |
+| --- | --- | --- |
+| `DB_HOST` | `127.0.0.1` | MySQL 主机，不能为空 |
+| `DB_PORT` | `3306` | 端口范围为 1–65535 |
+| `DB_NAME` | `enterprise_ai_hub_dev` | 必填，替换为实际已存在的开发库 |
+| `DB_USER` | `enterprise_ai_hub_app` | 必填，替换为实际可访问该库的账号 |
+| `DB_PASSWORD` | 空 | 必填，只在本地 `.env` 或环境变量中填写真实密码 |
+
+示例库名和账号名不表示它们已被创建。如果还没有专用库或账号，先完成本机准备，再执行连接检查。密码可以用引号包裹，不要把真实密码贴进聊天或写入命令行参数。
+
+`DatabaseSettings` 与应用的 `Settings` 分开加载，只有数据库命令需要数据库配置；缺少 `DB_` 配置不会阻止 `/health` 启动。密码使用 `SecretStr` 减少误显示，连接 URL 由 `URL.create()` 构造，密码包含 `@`、`#` 等字符时不需要手动编码。
+
+首次准备开发库和专用账号时，可以参考以下 SQL；已完成准备并连接成功的环境无需重复执行。实际准备前先确认操作范围，并在本机 MySQL 管理客户端使用管理账号检查名称是否已被使用：
+
+```sql
+SELECT SCHEMA_NAME
+FROM information_schema.SCHEMATA
+WHERE SCHEMA_NAME = 'enterprise_ai_hub_dev';
+
+SELECT User, Host
+FROM mysql.user
+WHERE User = 'enterprise_ai_hub_app';
+```
+
+若发现同名库或账号，先核对用途和权限，不重建、不重置密码。确认可以新增后，分步执行以下 SQL；密码占位文本必须在本机替换，并同步到本地 `.env`，不要把真实密码写入 README：
+
+```sql
+CREATE DATABASE IF NOT EXISTS enterprise_ai_hub_dev
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE USER 'enterprise_ai_hub_app'@'127.0.0.1'
+    IDENTIFIED BY '<在本机替换为应用账号密码>';
+
+GRANT SELECT ON enterprise_ai_hub_dev.*
+    TO 'enterprise_ai_hub_app'@'127.0.0.1';
+```
+
+当前只读检查阶段只授予 `SELECT`，步骤 2 建表前再确认并补充建表所需权限。任何一条 SQL 报错时停止，不继续执行后续语句。连接时保持 `DB_HOST=127.0.0.1`，`DB_USER` 填专用账号名，`DB_PASSWORD` 填该账号的密码。准备操作需要单独确认，不由当前检查命令自动执行。
+
+### 3. 执行只读检查
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub'
+Push-Location '.\backend'
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.db check
+$databaseCheckExitCode = $LASTEXITCODE
+Pop-Location
+$databaseCheckExitCode
+```
+
+`-X utf8` 明确本次 Python 进程的文本编码，方便终端和输出重定向时显示中文。当前 CLI 提供 `check`、`init`、`seed`、`query-examples`。
+
+检查时只设置本连接的 UTC 会话时区并执行 `SELECT 1`，不访问或修改业务表。连接、读取和写入超时均设置为 5 秒，终端不输出完整连接字符串、密码或驱动异常原文。
+
+| 退出码 | 含义 | 后续操作 |
+| --- | --- | --- |
+| `0` | `SELECT 1` 检查通过 | 说明本次凭据能连接所选数据库，不代表已有业务表或具备建表权限 |
+| `1` | 连接或查询检查失败 | 本地核对 MySQL 服务、地址、端口、库名、凭据及访问权限；1045 表示认证失败，1049 表示目标库不存在 |
+| `2` | 配置缺失或格式错误 | 按终端列出的 `DB_` 字段名修正配置 |
+| `3` | `init` 结构不兼容或 `seed` 数据归属冲突 | 检查提示后人工核对，不自动改表或覆盖数据 |
+
+默认空密码模板会返回配置错误，而不会尝试登录。
+
+### 4. Engine 与 Session 的职责
+
+`create_database_engine()` 创建连接管理器，真正获取连接时才访问 MySQL。`pool_pre_ping` 在复用连接时检查连接是否仍可用，`utf8mb4` 用于连接字符集。
+
+`create_session_factory()` 创建会话工厂。后续业务使用 `with factory() as session` 管理会话，显式提交或回滚；工厂不会自动提交业务数据。创建 Engine 或 Session 本身都不能作为数据库已连通的证据。
+
+## Day 2 步骤 2：三表与安全初始化
+
+### ORM 与 SQL 表的对应关系
+
+ORM 把 Python 类映射成 SQL 表，把对象属性映射成列。例如 `Department` 类对应 `departments` 表，`Department(name="研发部")` 表示一个尚未保存的部门对象；通过 Session 写入并提交后才形成持久记录。`Base.metadata` 保存这些表的结构定义，不是业务数据本身。
+
+| Python 模型 | SQL 表与字段 | 约束 |
+| --- | --- | --- |
+| `Department` | `departments(id, name)` | 自增主键；名称非空且唯一，不能是空串或纯空格 |
+| `Employee` | `employees(id, name, department_id)` | 部门外键必填；姓名非空但允许重名 |
+| `Task` | `tasks(id, title, description, assignee_id, status, priority, due_date, created_at)` | 标题非空；负责人、描述、截止日期可空；状态和优先级受 CHECK 限制 |
+
+```mermaid
+erDiagram
+    departments ||--o{ employees : "部门包含员工"
+    employees o|--o{ tasks : "员工可负责任务"
+```
+
+`employee.department_id` 是实际保存的外键列；`employee.department` 是 ORM 提供的关联对象访问方式，不会另外新增一列。类似地，`department.employees` 是关联员工集合，`task.assignee` 是负责人对象。
+
+- 三表使用 InnoDB、utf8mb4 和 utf8mb4_unicode_ci。
+- 部门还有员工时，外键 `RESTRICT` 拒绝删除部门；员工删除时，任务保留并将负责人设为 NULL。ORM 不级联删除这些业务记录。
+- 任务状态限定 `todo / in_progress / done`，默认 `todo`；优先级限定 `low / medium / high`，默认 `medium`。这两列使用 utf8mb4_bin，使 `DONE` 等不符合大小写约定的值也被拒绝。
+- `due_date` 是可空 DATE，只表示截止日期；`created_at` 是非空 DATETIME(6)，由数据库 `UTC_TIMESTAMP(6)` 生成 UTC 时间，精确到微秒。DATETIME 不保存时区标识，应用读取后应按 UTC 理解，展示时再转换；这里不依赖 `timezone=True` 自动转换。
+- 员工部门、任务负责人有索引，任务另有 `(status, due_date)` 组合索引。MySQL 自动建立的外键索引可满足单列索引要求，不重复创建等价索引。
+
+### 初始化前权限与命令
+
+当前开发库已经初始化。以下命令可用于新环境或重复核验。对新环境，先确认专用账号存在且具有 SELECT，再用管理账号补充：
+
+```sql
+GRANT CREATE, INDEX, REFERENCES, INSERT ON enterprise_ai_hub_dev.*
+TO 'enterprise_ai_hub_app'@'127.0.0.1';
+```
+
+CREATE 用于表，INDEX 用于 SQLAlchemy 单独发出的普通索引语句，REFERENCES 用于外键。INSERT 用于后面的可回滚约束测试。本阶段不会执行 DELETE 或修改账号密码。
+
+在 PowerShell 中先预览，再显式应用：
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub\backend'
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.db init --dry-run
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.db init --apply
+```
+
+只写 `init` 会报缺少模式参数，不会默认建表。`--dry-run` 只检查；`--apply` 才会创建缺失表。再执行一次应显示“三张表已存在且结构兼容”。
+
+预检查会核验 MySQL 版本、目标库、同名表/视图、列及默认值、主键、外键、唯一约束、CHECK 与启用状态、必要索引、存储引擎和字符集。拒绝系统库、同名视图及结构不兼容的已有表，结构冲突返回退出码 `3`；全部检查通过后才开始创建缺失表。
+
+初始化不执行 ALTER、DROP、清空或演示数据写入。额外普通索引可以保留，但额外唯一约束会改变可写数据范围，因此视为不兼容。应用启动不会调用初始化。
+
+**MySQL DDL 有隐式提交**：创建表或索引不能靠外层事务整体回滚。执行失败时，可能已有部分结构落库；应根据记录检查现状，不要删表重来。本工具对同库初始化使用命名锁串行执行，但不能阻止其他工具直接修改结构；初始化期间请不要同时在客户端改表。已有表缺少索引时工具也会停止，需确认后单独修复，不自动补改已有结构。
+
+### 如何运行测试与手动验收
+
+默认运行普通测试，真实 MySQL 测试会跳过：
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub'
+& '.\backend\.venv\Scripts\python.exe' -X utf8 -m pytest backend/tests -q
+```
+
+显式运行已经建表的开发库约束测试：
+
+```powershell
+$env:EAH_RUN_MYSQL_TESTS = '1'
+try {
+    & '.\backend\.venv\Scripts\python.exe' -X utf8 -m pytest backend/tests -q
+} finally {
+    Remove-Item Env:EAH_RUN_MYSQL_TESTS -ErrorAction SilentlyContinue
+}
+```
+
+真实测试只允许名称以 `_dev` 或 `_test` 结尾的库，不创建/删除表；每次先验证现有结构，再在事务/保存点内插入测试对象并回滚，测试不会提交记录。回滚不恢复自增计数，所以 ID 可能跳号，这不表示业务记录丢失。不要在生产库上启用测试。
+
+在数据库客户端刷新开发库，应看到三张业务表。仅完成步骤 2 时表为空，执行步骤 3 后会有演示记录。可执行以下只读 SQL 检查：
+
+```sql
+SHOW CREATE TABLE departments;
+SHOW CREATE TABLE employees;
+SHOW CREATE TABLE tasks;
+SHOW INDEX FROM tasks;
+SELECT COUNT(*) FROM departments;
+SELECT COUNT(*) FROM employees;
+SELECT COUNT(*) FROM tasks;
+```
+
+## Day 2 步骤 3：演示数据与只读查询
+
+### 清单、标记与重复执行规则
+
+`app/db/demo_data.py` 定义版本化演示清单，固定使用以下小范围 ID：
+
+| 表 | 演示主键 | 记录 |
+| --- | --- | --- |
+| departments | 1、2 | `[DEMO] 研发部`、`[DEMO] 运营部` |
+| employees | 1、2 | `[DEMO] 员工甲`、`[DEMO] 员工乙`，分别属于上述部门 |
+| tasks | 1、2、3 | 整理需求、编写说明、验证未分配任务，标题均以 `[DEMO]` 开头 |
+
+三条任务分别为 todo、in_progress、done。任务 3 不分配负责人，截止日期也为空；另外两条截止日期是固定示例日期，不会随每次运行自动延期。创建时间由数据库生成 UTC 时间。
+
+固定 ID 与精确名称/标题共同标识本清单的记录，不能只按员工姓名或任务标题推断身份。`[DEMO]` 是本脚本保留的命名空间；演示员工不代表真实员工认证，更不能用于绕过未来登录和权限校验。
+
+- 默认仅预览，显式 `--apply` 才提交；只允许库名以 `_dev` 或 `_test` 结尾。
+- 先确认三表结构兼容，再完整检查三张表的数据归属，检查完成前没有任何插入。
+- 主键不存在时补入；主键及稳定标记匹配时跳过，保留已有状态、负责人、部门归属、说明、优先级和日期等业务字段。
+- 固定主键被其他记录占用、名字/标题标记不符，或保留前缀出现在非清单 ID 上，整批停止，不覆盖、不合并、不删除。
+- 名字/标题是本清单的稳定标记，手动改名后再填充会要求人工核对，不会自动改回。
+- 三表新增记录放在同一个 InnoDB 事务内，按部门、员工、任务顺序 flush；全部成功后提交，发生异常整体回滚。不使用 REPLACE、INSERT IGNORE 或更新式 upsert。
+- 与初始化共用同库命名锁，且获取和释放均在同一物理连接；事务提交不自动释放命名锁。其他客户端直接改数据不受该锁保护，填充时请不要同时手动编辑清单记录。
+
+固定 ID 不会重置已有自增计数。测试回滚已消耗的 ID 也不会恢复，后续新增记录出现 ID 间隔是正常现象。
+
+### Windows PowerShell 命令
+
+先审阅预览，再执行填充和查询：
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub\backend'
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.db seed --dry-run
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.db seed --apply
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.db query-examples
+```
+
+首次空库预览中 `to_insert` 为 departments=2、employees=2、tasks=3。现在本机已经填充，再执行时应是 `inserted` 全为 0，`skipped` 为 2、2、3。没有 `--dry-run` 或 `--apply` 的 `seed` 命令会在加载配置前报参数错误。
+
+填充只需要 SELECT、INSERT，步骤 2 的账号已经具备，不需要 UPDATE 或 DELETE；本步骤没有自动修改账号权限或本地配置。
+
+### 查询示例在做什么
+
+`scripts/query_examples.py` 只执行固定的 SQLAlchemy SELECT，不接受任意 SQL，不添加、刷新或提交数据。`session.no_autoflush` 防止查询意外发送调用方尚未保存的对象。
+
+| 输出键 | ORM 查询 | 用途 |
+| --- | --- | --- |
+| employees | Employee 与 Department 的 join | 员工及其部门名称 |
+| tasks | Task 与 Employee、Department 的 outerjoin | 任务及可空的负责人、部门信息 |
+| todo_tasks | `Task.status == "todo"` | 使用绑定参数筛选待办任务 |
+| status_counts | `group_by(Task.status)` 与 `count` | 全部任务的状态统计，缺失状态补 0 |
+
+每个明细列表最多 20 条、按 ID 排序；统计覆盖当前库全部任务，不受明细限制，也不只统计演示记录。日期使用 ISO 格式，创建时间以 `Z` 明确标识 UTC。
+
+例如，Python 查询形状：
+
+```python
+select(Employee.name, Department.name).join(
+    Department, Employee.department_id == Department.id
+)
+```
+
+对应 SQL 的含义：
+
+```sql
+SELECT employees.name, departments.name
+FROM employees
+JOIN departments ON employees.department_id = departments.id;
+```
+
+`outerjoin` 对应 LEFT OUTER JOIN：即使任务没有负责人，任务仍在结果中，负责人和部门字段为 null。当前仅有演示数据时，状态统计应为 `todo=1`、`in_progress=1`、`done=1`；以后添加业务任务，统计也会随之变化。
+
+### 亲自验收
+
+1. 刷新数据库客户端，三表记录数应为 2、2、3，员工和任务均可见 `[DEMO]` 标记。
+2. 重复运行 `seed --apply`，确认没有新增，原创建时间和业务字段保持不变。
+3. 运行 `query-examples`，确认任务 3 的负责人为 null、三个状态各 1 条；结果中的演示员工只是业务记录，不是登录身份。
+
+```sql
+SELECT id, name FROM departments ORDER BY id;
+SELECT id, name, department_id FROM employees ORDER BY id;
+SELECT id, title, assignee_id, status, priority, due_date, created_at
+FROM tasks ORDER BY id;
+```
 
 ## Windows 11 前端启动与联通验收
 
@@ -244,7 +521,7 @@ npm.cmd --prefix frontend run build
 
 ## 本地 Git 状态与检查
 
-本地仓库已初始化，当前分支为 `main`，尚无提交或远程仓库。源文件在 `git status` 中显示 `??`，表示尚未跟踪，是当前阶段的预期状态。Git 初始化与创建提交是两个独立操作。
+当前分支为 `main`，已有 Git 提交并连接到远程 `origin`。日常修改前先检查工作区；本次数据库步骤开始时工作区干净。`M` 表示已跟踪文件有修改，`??` 表示新增文件尚未跟踪。
 
 在项目根目录检查：
 
@@ -256,7 +533,7 @@ git check-attr text eol -- README.md backend/app/main.py frontend/src/App.vue
 
 `.gitignore` 忽略真实 `.env` 及其变体、虚拟环境、缓存、前端依赖和构建产物，并保留两个 `.env.example`。被忽略的文件仍保存在本地磁盘上。`.gitattributes` 统一文本换行为 LF，减少跨平台的换行差异。
 
-本阶段只初始化本地仓库，没有执行暂存、提交或推送。首次提交可在 Day 1 验收后单独进行。
+本次数据库步骤没有执行暂存、提交或推送。验收通过后建议单独提交：`feat: add mysql connection configuration and check command`。
 
 ## 验证记录
 
@@ -297,6 +574,48 @@ git check-attr text eol -- README.md backend/app/main.py frontend/src/App.vue
 - 原项目初始化 `main` 分支；9 个应忽略路径、7 个应可跟踪路径的 Git 检查均通过；27 个候选源文件中未发现常见 API 密钥或私钥格式。
 - 已停止本次启动的服务和临时浏览器，原项目依赖环境及本地配置未覆盖。
 
+### Day 2 步骤 1
+
+2026-11-15：
+
+- 安装 SQLAlchemy、PyMySQL 及认证依赖，并将实际版本固定到运行依赖文件；`pip check` 通过。
+- 完整后端测试：`27 passed, 1 warning`，其中新增 16 项数据库配置与 CLI 测试；弃用提示为原有 TestClient 依赖提示。
+- 新增测试验证配置优先级、空凭据及端口范围、密码特殊字符、错误输出不回显输入、Engine/Session 懒连接、健康接口独立性及命令资源释放。
+- 本地 `.env` 在原先不存在时创建，已验证被 Git 忽略；示例密码为空，用户在本机填写后执行真实连接检查。
+- 首次真实连接检查返回退出码 `1`，仅提取驱动数值错误码确认是 MySQL `1045` 认证失败；当时程序使用 `enterprise_ai_hub_app`，用户截图中的管理连接配置使用 `root`。该错误本身不能说明目标库是否存在。
+- 新增 1045 认证失败和 1049 库不存在的固定提示，不回显原始驱动异常或密码；相关回归用例已通过。
+- 数据库认证失败时，按 README 启动后端并真实请求 `/health`，HTTP 200、响应内容正确；验证后已停止本次服务。
+- 全部 30 个锁定包与当前虚拟环境一致。开发库和账号由用户在本机客户端准备，助手未执行建库或账号授权 SQL。
+- 用户完成准备并报告成功后，助手重新执行 `python -X utf8 -m scripts.db check`，真实返回“数据库连接检查通过（SELECT 1）”，退出码 `0`。步骤 1 的数据库连接验收已通过；尚未执行业务表初始化或演示数据写入。
+- 本步骤没有建库、建表或插入演示数据；前端代码保持原样。
+
+### Day 2 步骤 2
+
+2026-11-15：
+
+- 用户确认执行步骤 2，补充了 CREATE、REFERENCES、INSERT，随后补充 INDEX 权限；助手没有修改账号密码或自动执行授权 SQL。
+- 新增三张 ORM 表及结构预检查，`--dry-run` 首次识别三张缺失表；真实建表因缺少 INDEX 权限中断，表主体已落库。这验证了 MySQL DDL 不能整体回滚的限制。
+- 比较结构时发现 MySQL 会显式反射继承的排序规则，以及非默认排序列上的相同字符集；修正等价格式比较，仍严格拒绝实际不同的类型、排序规则和约束，并添加回归测试。
+- 补充 INDEX 授权后，仅补齐本次新建 tasks 表缺失的 `ix_tasks_status_due_date`；已有外键索引满足单列索引要求，未创建重复索引。没有删表或修改字段。
+- 只读检查兼容后，连续两次执行 `init --apply` 均返回“无需创建：三张表已存在且结构兼容”。
+- 默认测试为 `37 passed, 10 skipped, 1 warning`；显式启用真实 MySQL 后最终为 **`47 passed, 1 warning`**，10 项真实测试全部通过。`pip check` 通过，弃用提示仍为已有 TestClient 依赖提示。
+- 真实测试覆盖关联对象、负责人可空、默认值、UTC 时间、非法状态/优先级、空标题、员工部门必填及外键有效性、事务回滚。CHECK 失败在当前驱动中归类为 OperationalError（3819），外键失败可能是 1216/1452；测试按具体约束错误码判断，没有放宽数据库约束。
+- 最后只读确认 `departments`、`employees`、`tasks` 的记录数都为 **0**，没有提交测试记录或写入演示数据。未创建业务 API，未执行 Git 暂存、提交或推送。
+
+### Day 2 步骤 3
+
+2026-11-15：
+
+- 开始前只读确认三表结构兼容且记录数全为 0；新增演示清单、预检查与事务填充、固定只读 ORM 查询及 CLI 入口，没有变更表结构、账号权限、依赖版本或本地 `.env`。
+- 单元测试验证缺失项预览、三表归属冲突时写入前停止、已有业务字段保留、仅补缺失项、脏会话拒绝、开发库护栏和命令显式模式。
+- 在空开发库先运行真实回滚测试；包括调用真实填充完成全部 flush 后故意抛错，核验三表计数不变、命名锁已释放，确认整批回滚路径。
+- 真实 `seed --dry-run` 报告将插入 2 个部门、2 名员工、3 个任务；随后核对三表仍为 0，预览和测试未留存记录。
+- 首次 `seed --apply` 实际提交 2、2、3 条演示记录；第二次执行新增数全部为 0，跳过 2、2、3 条，退出码均为 0。
+- 真实 `query-examples` 返回两个员工与部门的关联、三条任务、一条 todo，以及三个状态各 1 条；未分配任务保留在结果中，关联字段为 null，创建时间带 UTC 的 Z 标识。
+- 演示记录提交后，显式启用真实 MySQL 的完整测试结果为 **`71 passed, 1 warning`**：56 项普通测试与 15 项真实 MySQL 测试。警告仍是已有 TestClient 依赖弃用提示；`pip check` 通过。
+- 比较最终全套测试前后三表全部持久化记录的摘要，相同；最终数量仍为 departments=2、employees=2、tasks=3，测试没有改动已有演示数据。
+- 未创建业务 API 或登录功能，未执行 Git 暂存、提交或推送；建议验收后提交 `feat: add safe demo seed and ORM query examples`。
+
 ## 各阶段应理解的 Python 知识
 
 ### 第 1 阶段
@@ -321,6 +640,36 @@ git check-attr text eol -- README.md backend/app/main.py frontend/src/App.vue
 3. **路径与当前目录**：PowerShell 的相对路径由当前目录决定；配置模块使用 `Path(__file__)` 定位项目根目录，避免启动位置改变配置读取位置。
 4. **源代码与本地环境**：Git 跟踪源码和依赖声明，虚拟环境与缓存可以根据声明重建；`.gitignore` 和 Git 提交历史承担不同职责。
 
-参考：[FastAPI 跨域说明](https://fastapi.tiangolo.com/tutorial/cors/)、[Vite 入门](https://vite.dev/guide/)、[Element Plus 使用指南](https://element-plus.org/en-US/guide/quickstart.html)。
+### Day 2 步骤 1：三个理解问题
+
+1. 为什么 `DatabaseSettings` 要独立加载，而不是在 `main.py` 导入时就要求填写数据库密码？
+2. Engine 和 Session 分别负责什么？为什么成功创建 Engine 还不能证明 MySQL 已连通？
+3. 密码包含 `@`、`#` 时，为什么使用 `URL.create()`，而不是直接拼接连接字符串？
+
+下面是这三个问题的解释，先理解用途，再结合代码阅读，不需要一开始就独立回答。
+
+**为什么独立加载数据库配置？** `/health` 检查后端程序能否响应，`scripts.db check` 检查数据库连接。前者不需要数据库密码。因此 `Settings` 管应用配置，`DatabaseSettings` 只在使用数据库时读取；缺少数据库配置时，健康接口仍能运行。
+
+**Engine 和 Session 有什么区别？** Engine 管理数据库连接和连接池；Session 为一次业务操作提供查询、添加和修改对象的接口。可以先记住“Engine 管连接，Session 管操作”。后续通常先打开 Session，再操作数据，显式 `commit()` 提交，最后关闭会话。创建 Engine 本身通常不立即连接数据库，所以还需要真实执行 `SELECT 1` 验证。
+
+**为什么使用 URL.create()？** 连接地址中 `@`、`:` 等符号有固定含义，密码也可能包含这些字符。把用户名、密码、主机等分别交给 `URL.create()`，由 SQLAlchemy 按地址规则处理，可以避免手工拼接产生歧义。`SecretStr` 用于减少密码误显示，并不代表密码被加密保存。
+
+### Day 2 步骤 2：问题与解释
+
+**1. `Mapped[int | None]` 和 `nullable=True` 分别是什么意思？** 前者是 Python 类型提示，表示属性可以是整数或 `None`；后者是数据库列定义，允许 SQL 的 NULL。任务未分配负责人时，`assignee_id` 可以为 `None`；员工的 `department_id` 是 `Mapped[int]` 且 `nullable=False`，必须填写有效部门 ID。`None` 与整数 `0` 不相同，外键也不会把不存在的员工 ID 自动当作“未分配”。
+
+**2. `ForeignKey` 与 `relationship()` 为什么都需要？** `ForeignKey` 在数据库中约束 ID 必须引用有效记录，直接执行 SQL 时也生效；`relationship()` 帮助 Python 代码通过 `employee.department` 访问对象。可以理解为“外键保证数据有效，关联属性方便代码操作”。类映射表、属性映射列、对象对应记录；关联对象本身不是新增的一列。
+
+**3. 为什么改了模型后，重复运行初始化不会自动修改已有表？** 模型描述期望结构，不等于自动迁移命令。初始化先比较结构，相同则跳过，缺失才创建；发现差异直接停止，避免修改已有数据。后续真正需要变更结构时，应单独列出迁移方案并确认，不能靠删除重建解决。
+
+### Day 2 步骤 3：问题与解释
+
+**1. 为什么重复执行不会增加同样的演示数据？** 每条演示记录有固定主键和稳定标记。程序先完整检查三表，存在且标记匹配就跳过，缺失才创建；主键或标记冲突则停止。这种在相同前提下重复操作仍得到相同结果的性质称为幂等。员工姓名和任务标题在业务上可以重复，所以不能只靠“查到一个同名对象”判断身份。这里的标记只识别演示清单，绝不代表登录认证。
+
+**2. `flush()`、`commit()`、`rollback()` 分别是什么？** `session.add()` 把新对象交给会话；`flush()` 将待执行 SQL 发给数据库，但还没有完成持久化提交；`commit()` 提交整个事务；`rollback()` 撤销事务内尚未提交的数据变更。本代码按外键顺序 flush，再由 `with session.begin()` 在正常结束时提交，异常时回滚。填充函数自己不提交，方便调用方统一控制事务。建表 DDL 的隐式提交限制仍与这些数据写入不同。
+
+**3. 查询任务为什么要使用 `outerjoin()`？** 普通内连接要求两边都匹配，会漏掉负责人为空的任务；左外连接保留左边的任务，右边没有匹配员工时返回 null。`where(Task.status == "todo")` 添加筛选条件，`group_by()` 与 `count()` 汇总状态数量。查询函数用 `no_autoflush` 防止查询时顺带写入未保存对象，并把日期和 UTC 时间转换为可以 JSON 序列化的字符串。
+
+参考：[FastAPI 跨域说明](https://fastapi.tiangolo.com/tutorial/cors/)、[Vite 入门](https://vite.dev/guide/)、[Element Plus 使用指南](https://element-plus.org/en-US/guide/quickstart.html)、[SQLAlchemy 结构反射](https://docs.sqlalchemy.org/en/21/core/reflection.html)、[SQLAlchemy 会话与事务](https://docs.sqlalchemy.org/en/21/orm/session_basics.html)、[ORM SELECT 查询](https://docs.sqlalchemy.org/en/21/orm/queryguide/select.html)、[MySQL 命名锁](https://dev.mysql.com/doc/refman/8.0/en/locking-functions.html)、[MySQL DDL 隐式提交](https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html)。
 
 每阶段完成后先验收，再推进下一阶段。
