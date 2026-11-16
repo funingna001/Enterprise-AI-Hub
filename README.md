@@ -12,8 +12,9 @@
 - Day 2 步骤 1 已完成：独立 MySQL 配置、SQLAlchemy Engine/Session 和真实 MySQL 只读连接检查。
 - Day 2 步骤 2 已完成：三张业务表、约束与关系、结构预检查及显式安全初始化。
 - Day 2 步骤 3 已实现，等待验收：演示数据清单、安全重复填充、只读 ORM 查询与事务回滚测试。
+- Day 3 已实现，等待亲自验收：部门、员工、任务列表、任务详情和创建任务 API，按 API → Schema / Service → Model / DB 分层。
 
-当前提供 MySQL 连接检查、业务表初始化、演示数据填充和只读查询示例。开发库中有 2 个演示部门、2 名演示员工和 3 个演示任务；所有演示身份都不是登录认证。尚未实现业务 API、登录、RAG 或 Agent。`GET /health` 仅表示应用可以响应 HTTP 请求，不表示 MySQL、模型服务或其他依赖健康。`APP_ENV` 当前用于标记运行环境，不会自动启用认证或其他安全能力。
+当前提供 MySQL 连接检查、业务表初始化、演示数据填充、只读查询示例以及五个业务 API。开发库中有 2 个演示部门、2 名演示员工和 3 个演示任务；所有演示身份都不是登录认证。尚未实现登录、RAG 或 Agent。`GET /health` 仅表示应用可以响应 HTTP 请求，不表示 MySQL、模型服务或其他依赖健康。`APP_ENV` 当前用于标记运行环境，不会自动启用认证或其他安全能力。
 
 ## 技术与边界
 
@@ -39,8 +40,12 @@ Enterprise AI Hub/
 │   │   ├── __init__.py
 │   │   ├── main.py            # 创建应用、注册跨域中间件和路由
 │   │   ├── api/health.py      # HTTP 健康检查接口
+│   │   ├── api/departments.py # 部门列表
+│   │   ├── api/employees.py   # 员工列表
+│   │   ├── api/tasks.py       # 任务列表、详情和创建
 │   │   ├── core/config.py     # 读取环境变量及项目根 .env
 │   │   ├── db/session.py      # 按需创建 Engine 和 Session 工厂
+│   │   ├── db/dependencies.py # 每请求 Session 与应用连接池
 │   │   ├── db/base.py         # ORM 模型基类
 │   │   ├── db/initialize.py   # 结构预检查与缺失表创建
 │   │   ├── db/demo_data.py    # 带标记的固定演示清单
@@ -48,7 +53,8 @@ Enterprise AI Hub/
 │   │   ├── models/department.py
 │   │   ├── models/employee.py
 │   │   ├── models/task.py
-│   │   └── schemas/health.py  # 声明响应数据结构
+│   │   ├── services/          # 查询、业务检查、事务与业务异常
+│   │   └── schemas/           # 健康及业务请求响应、分页与错误契约
 │   ├── tests/
 │   │   ├── test_health.py
 │   │   ├── test_config.py
@@ -57,7 +63,9 @@ Enterprise AI Hub/
 │   │   ├── test_db_initialization.py
 │   │   ├── test_mysql_models.py
 │   │   ├── test_demo_seed.py
-│   │   └── test_query_examples.py
+│   │   ├── test_query_examples.py
+│   │   ├── test_business_api.py
+│   │   └── test_business_api_mysql.py
 │   ├── scripts/db.py          # 显式检查、初始化、填充与查询命令
 │   ├── scripts/query_examples.py
 │   ├── pytest.ini
@@ -76,7 +84,7 @@ Enterprise AI Hub/
         └── api/health.js      # 健康请求、超时及响应校验
 ```
 
-Python 包目录包含 `__init__.py`。后续实现业务时再增加 `services/`。`frontend/node_modules/` 和 `frontend/dist/` 是本地产物，已被忽略。
+Python 包目录包含 `__init__.py`。`services/` 已承载当前业务逻辑。`frontend/node_modules/` 和 `frontend/dist/` 是本地产物，已被忽略。
 
 ## 新机器使用前的准备
 
@@ -199,7 +207,7 @@ Set-Location -LiteralPath '.\backend'
 & '.\.venv\Scripts\python.exe' -m pytest -q
 ```
 
-默认测试包含 56 项普通测试与 15 项默认跳过的真实 MySQL 测试。普通测试覆盖健康接口、配置、跨域、连接管理、模型、结构检查、演示填充与查询，不连接 MySQL；真实数据库测试必须按步骤 2 说明显式启用。
+默认测试包含 89 项普通测试与 18 项默认跳过的真实 MySQL 测试。普通测试覆盖健康接口、配置、跨域、连接管理、模型、结构检查、演示填充、查询与业务接口，不连接 MySQL；真实数据库测试必须按步骤 2 说明显式启用。
 
 ## Day 2 步骤 1：MySQL 连接检查
 
@@ -460,6 +468,105 @@ SELECT id, title, assignee_id, status, priority, due_date, created_at
 FROM tasks ORDER BY id;
 ```
 
+## Day 3：业务 API MVP
+
+### 分层与文件
+
+- `app/api/departments.py`、`employees.py`、`tasks.py` 接收 HTTP 参数并调用 service。
+- `app/schemas/department.py`、`employee.py`、`task.py` 定义响应，`TaskCreate` 校验创建请求；`error.py` 定义分页参数和错误响应。
+- `app/services/departments.py`、`employees.py`、`tasks.py` 执行查询、负责人存在性检查和任务创建事务；`exceptions.py` 定义业务异常。
+- `app/db/dependencies.py` 为每个请求提供独立 Session，每个应用复用一个延迟创建的连接池，关闭应用时释放连接池。
+- `app/main.py` 注册路由、业务异常与脱敏数据库异常处理，并允许指定来源的 POST JSON 预检。
+- 复用 Day 2 的三张 ORM 模型，不修改表结构。应用启动不建表、不填充演示数据，`/health` 和 Swagger 不要求数据库配置。
+
+### API 契约
+
+列表接受 `offset`（默认 0，非负）和 `limit`（默认 100，范围 1～100），按 ID 升序返回 JSON 数组；没有数据时为 `[]`。
+
+| 接口 | 成功响应 | 错误响应 |
+| --- | --- | --- |
+| `GET /departments` | 200，`[{id, name}]` | 参数不合法 422 |
+| `GET /employees` | 200，`[{id, name, department_id}]` | 参数不合法 422 |
+| `GET /tasks` | 200，任务数组 | 参数不合法 422 |
+| `GET /tasks/{id}` | 200，单个任务 | 不存在 404；ID 格式或范围不合法 422 |
+| `POST /tasks` | 201，已保存任务；Location 指向 `/tasks/{id}` | 输入或负责人不存在 422；并发数据冲突 409 |
+
+业务接口遇到数据库配置缺失、连接不可用或连接池超时返回脱敏 503，其他未预期数据库错误返回脱敏 500。业务错误使用 `{"detail":"错误说明"}`；Pydantic 输入校验错误的 `detail` 是字段错误列表。输入校验响应可能包含提交的业务字段，请勿在业务请求中填写凭据。
+
+任务响应包含 `id, title, description, assignee_id, status, priority, due_date, created_at`。日期为 `YYYY-MM-DD`，创建时间是带 `Z` 标识的 UTC ISO 时间；未分配负责人、未填描述或截止日期时相应字段为 null。
+
+创建规则：
+
+- `title` 必填，去除首尾空白后为 1～200 字符，允许重复标题。
+- `status` 限定 `todo / in_progress / done`，省略时为 `todo`；`priority` 限定 `low / medium / high`，省略时为 `medium`。
+- `assignee_id` 可省略或为 null，填写时必须是有效正整数员工 ID；不接受布尔值、数字字符串或超出 MySQL INT 范围的 ID。
+- `description`、`due_date` 可省略或为 null。描述的 UTF-8 编码不能超过 MySQL TEXT 的 65535 字节容量；日期不要求晚于今天。
+- 请求拒绝额外字段；`id`、`created_at` 由数据库生成。
+- service 在同一事务内检查负责人并插入，完成提交后才返回 201；失败回滚。重复发送 POST 会创建多条任务，请勿连续点击 Execute。
+
+### Windows PowerShell 运行
+
+已按 Day 2 配置本地 `.env` 和初始化三表，专用账号需要 SELECT、INSERT。无需新增权限或安装新依赖。
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub'
+& '.\backend\.venv\Scripts\python.exe' -m pip check
+& '.\backend\.venv\Scripts\python.exe' -X utf8 -m pytest backend/tests -q
+& '.\backend\.venv\Scripts\python.exe' -m uvicorn app.main:app --app-dir backend --reload --reload-dir backend/app --host 127.0.0.1 --port 8000
+```
+
+第三条为普通测试；最后一条保持服务运行，按 Ctrl+C 停止。另开 PowerShell 可验证：
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:8000/departments'
+Invoke-RestMethod -Uri 'http://127.0.0.1:8000/employees'
+Invoke-RestMethod -Uri 'http://127.0.0.1:8000/tasks?offset=0&limit=100'
+```
+
+显式启用真实 MySQL 全套测试：
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub'
+$env:EAH_RUN_MYSQL_TESTS = '1'
+try {
+    & '.\backend\.venv\Scripts\python.exe' -X utf8 -m pytest backend/tests -q
+} finally {
+    Remove-Item Env:EAH_RUN_MYSQL_TESTS -ErrorAction SilentlyContinue
+}
+```
+
+新增真实接口测试通过依赖覆盖，把请求 Session 绑定到真实 MySQL 连接和保存点；service 仍执行真实 SQL 和 commit，测试外层事务最终回滚，且新连接确认测试记录没有持久化。只允许 `_dev` / `_test` 库；回滚可能消耗自增 ID。
+
+### Swagger 亲自验收
+
+1. 启动后端，打开 [Swagger](http://127.0.0.1:8000/docs)。先运行 `GET /departments`、`GET /employees` 和 `GET /tasks` 的 Try it out → Execute，确认 200，并记录实际存在的员工 ID。
+2. 在 `POST /tasks` 输入下面请求；把 `assignee_id` 替换为上一步的员工 ID，或填 null。点击一次 Execute，预期 201，响应有新 ID、UTC 创建时间和 Location 响应头。**这一步会真实保存一条手动验收任务。**
+
+```json
+{
+  "title": "手动验收：整理业务需求",
+  "description": "通过 Swagger 验证创建接口",
+  "assignee_id": 1,
+  "status": "todo",
+  "priority": "medium",
+  "due_date": "2026-11-20"
+}
+```
+
+3. 使用新 ID 调用 `GET /tasks/{id}`，确认 200 且字段一致。刷新任务列表或数据库客户端，确认已持久化；任务较多时使用 offset 翻页。
+4. 分别把标题改成纯空格、status 改成 blocked、priority 改成 urgent，预期 422。填写查询确认不存在的正整数负责人 ID，预期 422；详情查询不存在的任务 ID，预期 404。
+5. 省略负责人或填 null 创建任务，确认允许未分配；省略 status、priority，确认默认 todo、medium。
+
+本阶段未提供删除接口，手动验收记录会保留。现有前端仍为健康状态页；业务接口可通过 Swagger 或 PowerShell 使用。
+
+### 三个理解问题
+
+1. 为什么标题、枚举校验放在 Schema，而负责人存在性检查放在 service？这两类校验分别依赖什么信息？
+2. 为什么先检查负责人仍然需要数据库外键？如果另一个事务在检查后删除了员工，会发生什么？
+3. service 执行 commit 后，真实接口测试为什么仍能回滚？请求 Session、保存点和外层事务分别由谁管理？
+
+对应答案、代码位置和阅读顺序见文末的 [Day 3 知识问答](#day3-qa)。
+
 ## Windows 11 前端启动与联通验收
 
 本机已验证 Node.js 24.21.0、npm 11.19.0。前端使用 Vue 3.5.45、Vite 8.3.8、Element Plus 2.14.8，直接依赖固定版本，间接依赖由 `package-lock.json` 锁定。
@@ -500,7 +607,7 @@ npm.cmd --prefix frontend run dev
 
 浏览器访问 [前端首页](http://127.0.0.1:5173/)。Vite 固定监听 `127.0.0.1:5173`，端口被占用时明确报错，不会悄悄换到其他端口。两个服务均按 `Ctrl+C` 停止。
 
-后端通过 `CORSMiddleware` 精确允许 `http://localhost:5173` 和 `http://127.0.0.1:5173`，当前只开放 GET、不启用凭证。前端直接请求后端，没有通过开发代理绕过跨域检查。如果更改前端端口，需要同时修改 Vite 配置和根 `.env` 的 `CORS_ORIGINS`，再重启两个服务。
+后端通过 `CORSMiddleware` 精确允许 `http://localhost:5173` 和 `http://127.0.0.1:5173`，当前开放 GET、POST 和 Content-Type 请求头，不启用凭证。前端直接请求后端，没有通过开发代理绕过跨域检查。如果更改前端端口，需要同时修改 Vite 配置和根 `.env` 的 `CORS_ORIGINS`，再重启两个服务。
 
 ### 4. 手动验收
 
@@ -616,6 +723,18 @@ git check-attr text eol -- README.md backend/app/main.py frontend/src/App.vue
 - 比较最终全套测试前后三表全部持久化记录的摘要，相同；最终数量仍为 departments=2、employees=2、tasks=3，测试没有改动已有演示数据。
 - 未创建业务 API 或登录功能，未执行 Git 暂存、提交或推送；建议验收后提交 `feat: add safe demo seed and ORM query examples`。
 
+### Day 3
+
+2026-11-16：
+
+- 实现五个真实 MySQL 业务接口、Pydantic 请求响应、service 事务、负责人存在性检查、分页、UTC 序列化和脱敏错误处理。
+- 本次在沙箱内运行请求测试时停滞，中止后在沙箱外运行通过；未修改依赖或屏蔽警告。
+- 开发中普通测试结果为 `87 passed, 18 skipped, 1 warning`；随后补充两项提交失败及资源释放测试，最终显式启用 MySQL 的完整测试为 **`107 passed, 1 warning`**，即 89 项普通测试和 18 项真实 MySQL 测试。
+- 比较最终全套测试前后三张表的全部持久化记录摘要，完全一致；最终记录数为 departments=2、employees=2、tasks=3。新增三个真实接口测试验证列表、创建、详情、默认值和失败校验，并在回滚后使用新连接确认无残留测试记录。
+- 独立临时 Uvicorn 服务的真实 HTTP 检查：`/health`、`/docs`、`/openapi.json`、三个业务列表及已存在的任务详情均为 200；空白标题 POST 为 422。成功创建路径在真实 MySQL 接口集成测试中返回 201，并经另一请求读取验证。
+- `pip check` 与 `git diff --check` 通过。唯一警告为原有 Starlette TestClient 对 httpx 的弃用提示。
+- 临时服务已停止；未修改本地 `.env`、表结构、账号权限和前端页面，未执行 Git 暂存、提交或推送。Swagger 手动创建验收由用户按上文进行。
+
 ## 各阶段应理解的 Python 知识
 
 ### 第 1 阶段
@@ -669,6 +788,48 @@ git check-attr text eol -- README.md backend/app/main.py frontend/src/App.vue
 **2. `flush()`、`commit()`、`rollback()` 分别是什么？** `session.add()` 把新对象交给会话；`flush()` 将待执行 SQL 发给数据库，但还没有完成持久化提交；`commit()` 提交整个事务；`rollback()` 撤销事务内尚未提交的数据变更。本代码按外键顺序 flush，再由 `with session.begin()` 在正常结束时提交，异常时回滚。填充函数自己不提交，方便调用方统一控制事务。建表 DDL 的隐式提交限制仍与这些数据写入不同。
 
 **3. 查询任务为什么要使用 `outerjoin()`？** 普通内连接要求两边都匹配，会漏掉负责人为空的任务；左外连接保留左边的任务，右边没有匹配员工时返回 null。`where(Task.status == "todo")` 添加筛选条件，`group_by()` 与 `count()` 汇总状态数量。查询函数用 `no_autoflush` 防止查询时顺带写入未保存对象，并把日期和 UTC 时间转换为可以 JSON 序列化的字符串。
+
+<a id="day3-qa"></a>
+
+### Day 3：知识问答
+
+**1. 为什么标题、状态和优先级由 Schema 校验，而负责人是否存在由 service 校验？**
+
+Schema 定义接口接受和返回的数据结构。`TaskCreate` 继承 Pydantic 的 `BaseModel`，通过 `Field` 限制标题长度，通过 `Literal` 限制状态和优先级的可选值，并用 `field_validator` 去除标题首尾空白。这些检查只依赖请求内容，无需查询数据库。例如，标题为纯空格、状态为 `blocked` 时，输入校验失败，接口返回 422，不执行创建任务的 service。
+
+负责人是否存在依赖数据库当前的数据。`assignee_id=1` 可以通过“正整数”的格式检查，但员工表里未必有 ID 为 1 的员工。因此 `create_task()` 会调用 `session.get(Employee, payload.assignee_id)` 查询；查不到时抛出 `AssigneeNotFoundError`，由应用的异常处理器映射为 422。负责人为 null 时允许任务暂不分配，不做这次存在性查询。
+
+各层在本项目中的分工是：路由接收请求并调用 service；Schema 校验输入和组织输出；service 检查业务条件并管理事务；Model 描述数据库表；DB 模块提供连接和 Session。`TaskCreate` 表示创建请求，`Task` 是数据库模型，`TaskRead` 是对外响应。例如，`Task(**payload.model_dump())` 把已校验的请求字段用于构造待保存的 ORM 对象；`TaskRead.model_validate(task)` 根据保存后的对象生成响应数据。
+
+对应代码：[请求与响应 Schema](backend/app/schemas/task.py)、[任务 service](backend/app/services/tasks.py)、[任务路由](backend/app/api/tasks.py)、[异常到 HTTP 状态码的映射](backend/app/main.py)。
+
+**2. 已经检查了负责人存在，为什么还需要数据库外键？**
+
+业务查询反映的是查询时看到的数据。假设请求 A 检查员工存在后，请求 B 删除该员工并提交，请求 A 随后尝试插入引用该员工的任务，就可能产生并发冲突。同一个事务里的普通查询也不代表该员工一直被锁住。
+
+外键让 MySQL 在实际写入时检查引用关系。当负责人在插入前已经被删除，数据库会拒绝无效引用。当前 service 捕获 `IntegrityError` 并抛出 `TaskConflictError`，接口返回脱敏的 409，提示重新核对负责人。`with session.begin()` 在异常退出时回滚事务；只有事务正常提交后，接口才返回 201。提前查询可以给出明确的“负责人不存在”提示，外键则保证并发操作或其他客户端写入时的数据有效性。
+
+还要区分删除的发生顺序：如果任务已经成功创建，之后员工才被删除，当前外键的 `ondelete="SET NULL"` 会保留任务并清空负责人。这与创建时引用不存在的员工是两种情况。
+
+对应代码：[负责人外键与删除规则](backend/app/models/task.py)、[创建事务与冲突处理](backend/app/services/tasks.py)。
+
+**3. service 执行 commit 后，真实 MySQL 接口测试为什么仍能回滚？**
+
+正常运行时，`get_session()` 为每个请求提供独立 Session。创建任务的 service 使用 `with session.begin()`，正常离开这个代码块时自动提交，异常时自动回滚。提交成功的任务会真实保存；请求结束后关闭 Session，不会撤销已经提交的数据。因此通过 Swagger 成功创建的任务会保留在数据库中。
+
+真实接口测试额外创建了一层由测试管理的外部事务，步骤如下：
+
+1. 测试 fixture 获取真实 MySQL 连接，调用 `connection.begin()` 开启外层事务。
+2. 使用 `app.dependency_overrides[get_session]` 替换请求的 Session 依赖，让每个请求使用同一条测试连接。
+3. 请求 Session 设置 `join_transaction_mode="create_savepoint"`，在外层事务中使用保存点。此时 service 的提交会释放自己的保存点，改动仍属于尚未提交的外层事务；后续使用这条连接的请求可以读到新任务。
+4. 测试结束时，fixture 调用外层事务的 `rollback()`，撤销本次测试的部门、员工和任务记录。
+5. 使用新连接查询，确认带本次测试唯一标记的记录数为 0，验证测试没有留下业务记录。
+
+这里验证的仍是真实 MySQL、真实 SQL 和真实 service 提交流程。能够最终回滚，是因为测试控制了外层事务；普通请求没有这层测试事务。回滚也不会恢复已消耗的自增 ID，因此测试后出现 ID 间隔是正常现象。
+
+对应代码：[请求 Session 的管理](backend/app/db/dependencies.py)、[创建事务](backend/app/services/tasks.py)、[真实 MySQL 接口测试及回滚 fixture](backend/tests/test_business_api_mysql.py)。
+
+建议阅读顺序：先看 `TaskCreate` 的字段定义，再从 `post_task()` 跟到 `create_task()`，最后阅读测试中的 `api_mysql` fixture，分别理解“请求如何校验”“任务如何保存”“测试如何回滚”。
 
 参考：[FastAPI 跨域说明](https://fastapi.tiangolo.com/tutorial/cors/)、[Vite 入门](https://vite.dev/guide/)、[Element Plus 使用指南](https://element-plus.org/en-US/guide/quickstart.html)、[SQLAlchemy 结构反射](https://docs.sqlalchemy.org/en/21/core/reflection.html)、[SQLAlchemy 会话与事务](https://docs.sqlalchemy.org/en/21/orm/session_basics.html)、[ORM SELECT 查询](https://docs.sqlalchemy.org/en/21/orm/queryguide/select.html)、[MySQL 命名锁](https://dev.mysql.com/doc/refman/8.0/en/locking-functions.html)、[MySQL DDL 隐式提交](https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html)。
 

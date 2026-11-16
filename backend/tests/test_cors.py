@@ -65,7 +65,7 @@ def test_preflight_allows_get_from_development_origins(
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == origin
-    assert response.headers["access-control-allow-methods"] == "GET"
+    assert response.headers["access-control-allow-methods"] == "GET, POST"
     assert "access-control-allow-credentials" not in response.headers
 
 
@@ -87,12 +87,12 @@ def test_preflight_rejects_unconfigured_method(client: TestClient) -> None:
         "/health",
         headers={
             "Origin": DEVELOPMENT_ORIGINS[0],
-            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Method": "DELETE",
         },
     )
 
     assert response.status_code == 400
-    assert response.headers["access-control-allow-methods"] == "GET"
+    assert response.headers["access-control-allow-methods"] == "GET, POST"
 
 
 def test_environment_variable_replaces_default_origins(
