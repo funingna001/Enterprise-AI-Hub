@@ -13,8 +13,10 @@
 - Day 2 步骤 2 已完成：三张业务表、约束与关系、结构预检查及显式安全初始化。
 - Day 2 步骤 3 已实现，等待验收：演示数据清单、安全重复填充、只读 ORM 查询与事务回滚测试。
 - Day 3 已实现，等待亲自验收：部门、员工、任务列表、任务详情和创建任务 API，按 API → Schema / Service → Model / DB 分层。
+- Day 4 已实现，等待亲自验收：任务状态修改、按状态和负责人筛选、事务回滚与真实 MySQL 测试。
+- Day 5 已实现，等待亲自验收：业务导航、真实任务列表、创建表单、状态更新、部门/员工查询及统一 API 请求模块。
 
-当前提供 MySQL 连接检查、业务表初始化、演示数据填充、只读查询示例以及五个业务 API。开发库中有 2 个演示部门、2 名演示员工和 3 个演示任务；所有演示身份都不是登录认证。尚未实现登录、RAG 或 Agent。`GET /health` 仅表示应用可以响应 HTTP 请求，不表示 MySQL、模型服务或其他依赖健康。`APP_ENV` 当前用于标记运行环境，不会自动启用认证或其他安全能力。
+当前提供 MySQL 连接检查、业务表初始化、演示数据填充、只读查询示例以及六个业务 API。Day 2 的演示清单包含 2 个部门、2 名员工和 3 个任务，实际记录数会随手动验收增加；所有演示身份都不是登录认证。尚未实现登录、RAG 或 Agent。`GET /health` 仅表示应用可以响应 HTTP 请求，不表示 MySQL、模型服务或其他依赖健康。`APP_ENV` 当前用于标记运行环境，不会自动启用认证或其他安全能力。
 
 ## 技术与边界
 
@@ -42,7 +44,7 @@ Enterprise AI Hub/
 │   │   ├── api/health.py      # HTTP 健康检查接口
 │   │   ├── api/departments.py # 部门列表
 │   │   ├── api/employees.py   # 员工列表
-│   │   ├── api/tasks.py       # 任务列表、详情和创建
+│   │   ├── api/tasks.py       # 任务筛选、详情、创建和状态修改
 │   │   ├── core/config.py     # 读取环境变量及项目根 .env
 │   │   ├── db/session.py      # 按需创建 Engine 和 Session 工厂
 │   │   ├── db/dependencies.py # 每请求 Session 与应用连接池
@@ -79,9 +81,12 @@ Enterprise AI Hub/
     ├── vite.config.js         # 固定开发地址和端口
     └── src/
         ├── main.js
-        ├── App.vue            # 服务状态页与交互
+        ├── App.vue            # 导航与页面容器
         ├── style.css
-        └── api/health.js      # 健康请求、超时及响应校验
+        ├── api/               # client.js 统一请求及各资源 API
+        ├── constants/tasks.js # 状态与优先级中文映射
+        ├── components/TaskForm.vue
+        └── views/             # 任务、部门、员工及服务状态
 ```
 
 Python 包目录包含 `__init__.py`。`services/` 已承载当前业务逻辑。`frontend/node_modules/` 和 `frontend/dist/` 是本地产物，已被忽略。
@@ -207,7 +212,7 @@ Set-Location -LiteralPath '.\backend'
 & '.\.venv\Scripts\python.exe' -m pytest -q
 ```
 
-默认测试包含 89 项普通测试与 18 项默认跳过的真实 MySQL 测试。普通测试覆盖健康接口、配置、跨域、连接管理、模型、结构检查、演示填充、查询与业务接口，不连接 MySQL；真实数据库测试必须按步骤 2 说明显式启用。
+默认测试包含 118 项普通测试与 24 项默认跳过的真实 MySQL 测试。普通测试覆盖健康接口、配置、跨域、连接管理、模型、结构检查、演示填充、查询与业务接口，不连接 MySQL；真实数据库测试必须按步骤 2 或 Day 4 说明显式启用。
 
 ## Day 2 步骤 1：MySQL 连接检查
 
@@ -557,7 +562,7 @@ try {
 4. 分别把标题改成纯空格、status 改成 blocked、priority 改成 urgent，预期 422。填写查询确认不存在的正整数负责人 ID，预期 422；详情查询不存在的任务 ID，预期 404。
 5. 省略负责人或填 null 创建任务，确认允许未分配；省略 status、priority，确认默认 todo、medium。
 
-本阶段未提供删除接口，手动验收记录会保留。现有前端仍为健康状态页；业务接口可通过 Swagger 或 PowerShell 使用。
+本阶段未提供删除接口，手动验收记录会保留。Day 3 阶段的前端为健康状态页；Day 5 已增加任务管理页面，业务接口也可通过 Swagger 或 PowerShell 使用。
 
 ### 三个理解问题
 
@@ -567,9 +572,147 @@ try {
 
 对应答案、代码位置和阅读顺序见文末的 [Day 3 知识问答](#day3-qa)。
 
-## Windows 11 前端启动与联通验收
+## Day 4：任务状态与条件筛选
+
+### 新增和扩展的 API 契约
+
+```http
+PATCH /tasks/{id}/status
+Content-Type: application/json
+
+{"status": "in_progress"}
+```
+
+状态修改请求由 `TaskStatusUpdate` 校验：status 必填，只能是 `todo`、`in_progress`、`done`；不接受 null、大小写变体或其他字段。三个合法状态之间允许直接切换，重复设置同一状态仍返回 200。接口仅更新 status，保留标题、描述、负责人、优先级、日期和创建时间。
+
+| 情况 | HTTP 响应 |
+| --- | --- |
+| 正常更新或重复设置相同状态 | 200，返回完整 TaskRead |
+| 合法请求找不到任务 | 404，`{"detail":"任务不存在"}` |
+| 请求状态缺失、非法、包含额外字段，或路径 ID 格式/范围错误 | 422，detail 为字段校验错误列表 |
+| 数据完整性冲突 | 409，脱敏业务错误说明 |
+| 数据库连接、锁等待等不可用，或其他数据库错误 | 沿用 503 / 500 脱敏响应 |
+
+列表支持可选筛选条件，继续返回数组，按 ID 升序分页：
+
+```http
+GET /tasks?status=todo
+GET /tasks?assignee_id=1
+GET /tasks?status=todo&assignee_id=1&offset=0&limit=100
+```
+
+- status 和 assignee_id 均可省略；同时提供时使用 AND，只有同时匹配的任务会返回。
+- 筛选先于分页，offset 默认 0 且非负，limit 默认 100 且为 1～100。
+- assignee_id 为正整数，最大值 2147483647；不存在的员工 ID 或没有匹配任务时返回 200 和 `[]`。
+- 非法状态、空状态、非法负责人值返回 422。省略 assignee_id 表示不按负责人限制；`assignee_id=null` 不是“未分配”筛选语法，会返回 422。
+
+### 实现文件和事务范围
+
+- `app/schemas/task.py`：新增 `TaskStatusUpdate` 和继承分页字段的 `TaskListQuery`，复用同一个 `TaskStatus` 枚举。
+- `app/api/tasks.py`：接收参数并调用 service，声明 PATCH 的响应与错误契约。
+- `app/services/tasks.py`：构造绑定参数的筛选查询；在 `with session.begin()` 内锁定任务行、修改 status、flush、refresh 并生成响应，完成提交后才返回结果。
+- `app/main.py`：允许指定来源发起 PATCH JSON 请求，复用已有异常处理器。
+- `tests/test_business_api.py`、`test_business_api_mysql.py`、`test_cors.py`：验证接口、非法输入、筛选、状态更新、回滚、资源恢复和预检。
+
+`session.get(Task, id, with_for_update=True)` 对目标行加锁，使并发状态修改按行串行执行。请求只允许 status，service 也只给该字段赋值；发生查找失败、flush/refresh 或提交异常时，事务回滚。响应中的 200 只在提交成功后返回。本步骤不修改表结构和依赖版本。
+
+### 数据库权限
+
+现有账号需要 SELECT 和任务状态列的 UPDATE 权限；集成测试还会使用已具备的 INSERT。用户已在管理客户端补充以下最小授权，程序不会自行执行授权：
+
+```sql
+GRANT UPDATE (status) ON enterprise_ai_hub_dev.tasks
+TO 'enterprise_ai_hub_app'@'127.0.0.1';
+```
+
+新环境使用实际专用库和账号名，由管理账号准备权限；不要向应用配置管理账号密码。
+
+### Windows PowerShell 运行与测试
+
+在项目根目录运行普通测试，再启动后端：
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub'
+& '.\backend\.venv\Scripts\python.exe' -m pip check
+& '.\backend\.venv\Scripts\python.exe' -X utf8 -m pytest backend/tests -q
+& '.\backend\.venv\Scripts\python.exe' -m uvicorn app.main:app --app-dir backend --reload --reload-dir backend/app --host 127.0.0.1 --port 8000
+```
+
+启用真实 MySQL 全套测试，无需先启动 HTTP 服务：
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub'
+$env:EAH_RUN_MYSQL_TESTS = '1'
+try {
+    & '.\backend\.venv\Scripts\python.exe' -X utf8 -m pytest backend/tests -q
+} finally {
+    Remove-Item Env:EAH_RUN_MYSQL_TESTS -ErrorAction SilentlyContinue
+}
+```
+
+真实测试只在 `_dev` / `_test` 库中新建带唯一标记的测试任务，对这些任务做状态修改。请求 Session 使用保存点，最外层事务最终回滚；随后使用新连接确认测试记录不存在，不删除或覆盖已有记录。其中一项测试在真实 UPDATE 已 flush 后故意抛错，再用新请求确认原状态已恢复，且后续更新仍可成功。回滚可能消耗自增 ID。
+
+### Swagger 和 PowerShell 亲自验收
+
+1. 打开 [Swagger](http://127.0.0.1:8000/docs)，用 POST /tasks 创建一条“Day 4 手动验收”任务，记录返回的 ID，后续操作使用这条任务。
+2. 调用 PATCH /tasks/{id}/status，依次设置 in_progress、done，确认 200；再次设置 done 仍为 200。用详情接口和数据库客户端确认只有 status 改变。
+3. 分别按 status、assignee_id 查询，再同时设置两个条件，核对结果；更换 offset、limit 验证筛选后的分页。负责人 ID 请从员工接口获取。
+4. 用不存在的任务 ID 和合法状态验证 404；把状态改成 blocked、DONE、null 或省略 status，验证 422，原任务状态保持不变。
+
+下面的命令会真实修改你指定的任务。把示例 ID 123 替换为刚创建的验收任务 ID：
+
+```powershell
+$taskId = 123
+$statusBody = @{ status = 'in_progress' } | ConvertTo-Json -Compress
+Invoke-RestMethod -Method Patch -Uri "http://127.0.0.1:8000/tasks/$taskId/status" -ContentType 'application/json' -Body $statusBody
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/tasks/$taskId"
+Invoke-RestMethod -Uri 'http://127.0.0.1:8000/tasks?status=in_progress&assignee_id=1&offset=0&limit=100'
+```
+
+手动验收创建和修改的任务会保留，自动测试的外层回滚不会撤销 Swagger 或 PowerShell 的正常请求。
+
+### 错误如何经过各层
+
+1. FastAPI/Pydantic 校验请求体、路径和查询参数；不合法时返回 422，不执行更新 service。字段错误保留当前框架的 detail 列表格式。
+2. 合法参数进入路由，路由调用 service。service 在事务中找不到任务时抛出 `TaskNotFoundError`，事务退出并回滚，`main.py` 的异常处理器转换为 404 和固定业务说明。
+3. service 执行数据库写入时，完整性异常转换为 `TaskConflictError`，返回 409；其余数据库异常在事务回滚后交给现有 SQLAlchemy 异常处理器，返回脱敏 503 或 500。客户端不接收 SQL、凭据或驱动异常原文。
+
+三个问题及完整解释见文末 [Day 4 知识问答](#day4-qa)。
+
+## Day 5：业务前端与浏览器验收
 
 本机已验证 Node.js 24.21.0、npm 11.19.0。前端使用 Vue 3.5.45、Vite 8.3.8、Element Plus 2.14.8，直接依赖固定版本，间接依赖由 `package-lock.json` 锁定。
+
+### 页面与接口对应
+
+| 导航 | 页面行为与数据来源 |
+| --- | --- |
+| 任务管理 | GET /tasks 列表、状态与负责人 AND 筛选；POST /tasks 创建；PATCH /tasks/{id}/status 修改状态 |
+| 部门查询 | GET /departments 读取 ID、名称并分页 |
+| 员工查询 | GET /employees 读取员工，结合部门接口展示所属部门 |
+| 服务状态 | GET /health 显示真实健康请求结果及最近检查时间 |
+
+所有业务记录和负责人选项来自 FastAPI；前端仅定义状态、优先级的中文标签。列表响应为数组，没有总条数字段，因此每页展示 20 条，请求 21 条用于判断是否还有下一页，页面显示当前页及本页条数。负责人、部门选项按每批 100 条读取完整目录，不只取第一页。
+
+创建弹窗包含标题、描述、负责人、初始状态、优先级和截止日期。负责人提交数字 ID，留空提交 null；日期格式为 YYYY-MM-DD。标题去除首尾空白后校验 1～200 个字符，描述按 UTF-8 字节校验 TEXT 容量。后端 422 字段错误映射到表单，字符串业务错误显示提示；失败保留填写内容。
+
+`api/client.js` 统一读取 VITE_API_BASE_URL、编码查询参数、发送 JSON、处理 HTTP/网络/超时错误，并区分取消请求。业务请求超时为 10 秒，健康请求为 5 秒。页面切换会取消读取；切换筛选还校验请求序号，避免旧响应覆盖新结果。创建和状态更新不自动重试，操作期间禁用相应按钮。写请求超时或连接中断时提示“操作结果尚未确认”，需要刷新核实后再决定是否重试。
+
+状态修改等待服务器成功响应后重新读取当前筛选页；失败保留原状态。状态从待办变为已完成时，如果当前筛选为待办，该任务将从结果中移除。组织目录加载失败时有独立提示和重试，任务仍可按员工编号显示；创建时可以显式选择未分配。
+
+### 改动文件与原因
+
+| 文件 | 原因 |
+| --- | --- |
+| frontend/src/App.vue | 菜单导航、页面容器与中文配置，按页面异步加载 |
+| frontend/src/main.js、style.css | Element Plus 样式、业务布局和窄屏适配 |
+| frontend/src/api/client.js | 地址配置、统一请求、取消、超时和错误解析 |
+| frontend/src/api/tasks.js、departments.js、employees.js、health.js | 资源接口封装及响应格式检查 |
+| frontend/src/constants/tasks.js | 枚举值到中文标签的映射 |
+| frontend/src/views/TasksView.vue、DepartmentsView.vue、EmployeesView.vue、HealthView.vue | 四个业务/服务页面 |
+| frontend/src/components/TaskForm.vue | 创建表单、本地与服务端错误展示、防重复提交 |
+| frontend/tests/api-client.test.js、package.json | Node 内置测试与 npm test 命令，不增加依赖 |
+| README.md | 接口对应、运行、验收、实际结果和知识问答 |
 
 ### 1. 安装前端依赖
 
@@ -598,6 +741,13 @@ VITE_API_BASE_URL=http://127.0.0.1:8000
 
 ### 3. 同时运行前后端
 
+先在一个 PowerShell 窗口运行后端：
+
+```powershell
+Set-Location -LiteralPath 'D:\bianchengxiangmu\python\Enterprise AI Hub'
+& '.\backend\.venv\Scripts\python.exe' -m uvicorn app.main:app --app-dir backend --reload --reload-dir backend/app --host 127.0.0.1 --port 8000
+```
+
 保持后端窗口运行，在另一个 PowerShell 窗口进入项目根目录并启动前端：
 
 ```powershell
@@ -607,24 +757,34 @@ npm.cmd --prefix frontend run dev
 
 浏览器访问 [前端首页](http://127.0.0.1:5173/)。Vite 固定监听 `127.0.0.1:5173`，端口被占用时明确报错，不会悄悄换到其他端口。两个服务均按 `Ctrl+C` 停止。
 
-后端通过 `CORSMiddleware` 精确允许 `http://localhost:5173` 和 `http://127.0.0.1:5173`，当前开放 GET、POST 和 Content-Type 请求头，不启用凭证。前端直接请求后端，没有通过开发代理绕过跨域检查。如果更改前端端口，需要同时修改 Vite 配置和根 `.env` 的 `CORS_ORIGINS`，再重启两个服务。
+后端通过 `CORSMiddleware` 精确允许 `http://localhost:5173` 和 `http://127.0.0.1:5173`，当前开放 GET、POST、PATCH 和 Content-Type 请求头，不启用凭证。前端直接请求后端，没有通过开发代理绕过跨域检查。如果更改前端端口，需要同时修改 Vite 配置和根 `.env` 的 `CORS_ORIGINS`，再重启两个服务。
 
 ### 4. 手动验收
 
-1. 两个服务运行时打开首页，应自动显示“后端服务已连接”和服务标识 `enterprise-ai-hub`。
-2. 点击“重新检查”，应刷新检查时间；请求期间按钮显示“检查中”。
-3. 停止后端后点击“重新检查”，应显示连接失败提示，并清除上次成功的服务标识。
-4. 重启后端后点击“重新检查”，应恢复正常；如果请求一直没有响应，5 秒后显示超时提示。
+1. **查看真实列表**：打开 http://127.0.0.1:5173/，默认进入任务管理。对照 Swagger 的 GET /tasks 或数据库客户端核对 ID、标题、状态、负责人、优先级、日期。未分配负责人显示“未分配”，日期为空显示“—”。
+2. **检查导航和组织目录**：依次点击部门查询、员工查询，核对部门名称和员工归属。再进入服务状态，确认“后端服务已连接”和 enterprise-ai-hub，点击“重新检查”核对检查时间变化。
+3. **检查筛选和分页**：回到任务管理，分别选择状态、负责人，再组合选择；清空筛选应恢复列表。更改筛选后回到第 1 页。数据超过 20 条时下一页可点击；数据不足时按钮禁用。空结果应显示明确提示。
+4. **本地校验**：点击“创建任务”，直接确认或填写纯空格标题，预期标题下显示错误，弹窗保留。标题超长或描述超出字节限制也不能提交。
+5. **真实创建**：填写“Day 5 手动验收”，选择真实员工或留空，指定状态、优先级和可选日期。点击一次“确认创建”，提交期间按钮显示加载，成功后显示新 ID。列表按 ID 升序排列，新任务可能在后面的页，或受当前筛选条件限制；可清空筛选后翻页，或按返回 ID 在 Swagger 查询。刷新浏览器和数据库客户端，确认已保存。
+6. **状态修改**：在任务行的状态控件中修改为进行中、已完成，核对成功提示和刷新后的状态；当任务不再满足当前状态筛选时，应从当前结果中消失。
+7. **请求失败与恢复**：停止后端，点击刷新列表，预期明确失败提示，页面不填充假数据。重启后端后点击重试加载任务，应恢复真实列表。服务状态页也可用“重新检查”验证恢复。正常读取超时为 10 秒，健康检查为 5 秒。
+8. **查看请求与字段校验**：按 F12 打开 Network，查看创建请求的 Payload 和 Response，确认状态值、数字负责人 ID 和服务器响应。自动浏览器测试通过注入符合后端格式的 422 响应验证字段错误展示和内容保留；正常表单会提前拦截空标题。后端真实 422 行为由 pytest 接口测试单独验证。
+9. **窄屏与控制台**：用浏览器设备工具切换到 390px 宽度，检查导航、筛选和弹窗；任务表格可在表格区域横向滚动。Console 不应出现未捕获的页面异常。
+
+手动创建和修改使用真实开发库，会保留记录。自动浏览器测试使用自己的事务和独立测试记录，结束后回滚；不会撤销你通过正常页面保存的内容。发生创建超时或网络中断时，先刷新或按标题核实，避免重复创建。
 
 只打开前端而没有启动后端时，错误提示是预期行为。前端构建成功也不能代替真实接口联通验收。
 
-### 5. 构建检查
+### 5. 前端测试与构建检查
 
 ```powershell
+npm.cmd --prefix frontend test
 npm.cmd --prefix frontend run build
 ```
 
-成功后输出到 `frontend/dist/`。本阶段不部署网站。
+测试使用 Node 内置测试工具，覆盖查询编码、请求类型、422 错误、取消、超时、写入结果不确定性、响应校验和目录分页。构建成功后输出到 `frontend/dist/`。本阶段在本地运行，不部署网站。
+
+三个问题及完整解释见文末 [Day 5 知识问答](#day5-qa)。
 
 ## 本地 Git 状态与检查
 
@@ -735,7 +895,35 @@ git check-attr text eol -- README.md backend/app/main.py frontend/src/App.vue
 - `pip check` 与 `git diff --check` 通过。唯一警告为原有 Starlette TestClient 对 httpx 的弃用提示。
 - 临时服务已停止；未修改本地 `.env`、表结构、账号权限和前端页面，未执行 Git 暂存、提交或推送。Swagger 手动创建验收由用户按上文进行。
 
-## 各阶段应理解的 Python 知识
+### Day 4
+
+2026-11-17：
+
+- 开发前普通测试基线为 `89 passed, 18 skipped, 1 warning`；新增状态修改、筛选和回滚覆盖后，普通测试为 **`118 passed, 24 skipped, 1 warning`**。
+- 用户在 MySQL 管理客户端完成 `UPDATE (status)` 授权，只读检查确认权限范围为开发库的 tasks.status；程序未执行授权或修改本地配置。
+- 显式启用真实 MySQL 的最终全套测试为 **`142 passed, 1 warning`**，其中 118 项普通测试、24 项真实 MySQL 测试，比 Day 3 新增 35 个用例。
+- 新增真实测试覆盖三种状态、相同状态重复设置、其他字段保持不变、404、422、单条件与组合筛选、筛选后分页和状态更新后的筛选结果变化。
+- 在真实 UPDATE 已 flush 后故意抛出异常，确认请求返回脱敏错误，下一次详情请求仍读到原状态，后续正常更新可以成功，验证了回滚及会话恢复。
+- 完整测试前后三张表全部持久化记录摘要一致，数量均为 departments=2、employees=2、tasks=4；没有删除或修改已有业务记录。
+- 使用独立本机 HTTP 服务及真实 MySQL 回滚事务验证：PATCH 成功为 200，重复设置与详情一致，筛选命中/空结果为 200，不存在任务为 404，非法状态或筛选为 422，Swagger 和 OpenAPI 为 200。
+- HTTP 验证后停止临时服务、回滚测试事务，并用新连接检查测试记录为 0，再次确认原有数据摘要一致。`pip check`、`git diff --check` 通过，唯一警告仍为已有 TestClient 对 httpx 的弃用提示。
+- 本步骤修改 8 个既有文件，未变更表结构、依赖版本或前端页面；未执行 Git 暂存、提交或推送。手动验收按 Day 4 章节进行。
+
+### Day 5
+
+2026-11-17：
+
+- 新增任务管理、部门查询、员工查询和服务状态导航；创建表单、状态更新、筛选及目录选项均调用真实 FastAPI，后端继续使用 MySQL。
+- 统一请求模块及各资源接口完成，Node 内置测试 **`20 passed`**，覆盖参数编码、422 字段映射、业务错误、取消/超时、写入结果不确定性、响应校验及目录跨页读取。
+- `npm.cmd --prefix frontend run build` 通过。按页面异步加载后构建未出现大于 500kB 的 JS 分包提示；未增加依赖、未修改 package-lock.json。
+- 真实 Chrome 浏览器结合真实 FastAPI + MySQL 验证导航、20 条分页、状态与负责人组合筛选、本地空标题校验、真实 POST 创建、真实 PATCH 更新，以及更新后的筛选结果变化。
+- 通过浏览器网络故障注入，验证 422 字段错误与表单内容保留、GET 503 后重试、延迟读取时的加载提示、PATCH 503 后原状态保持和正常重试。故障注入仅用于测试失败分支，正常业务记录仍由真实接口获取。
+- 已检查桌面、创建表单及 390px 截图，修正窄屏筛选标签间距；390px 页面无横向溢出，任务表格内部可横向滚动，浏览器没有未捕获运行异常。
+- 浏览器测试使用独立标记的部门、员工和任务，服务器请求 Session 使用保存点，最外层事务最终回滚；临时浏览器、Vite 和 FastAPI 进程全部停止，测试前后持久化记录摘要一致，仍为 departments=2、employees=2、tasks=4。
+- 浏览器联调结束后，后端完整回归为 **`142 passed, 1 warning`**，数据摘要再次确认一致；警告仍是原有 TestClient 对 httpx 的弃用提示。
+- Day 5 新增或修改 17 个文件（含 README），其中 11 个新增文件；保留 Day 4 的 8 个工作区改动。未执行 Git 暂存、提交或推送，提交时需同时包含新增文件。
+
+## 各阶段应理解的开发知识
 
 ### 第 1 阶段
 
@@ -830,6 +1018,83 @@ Schema 定义接口接受和返回的数据结构。`TaskCreate` 继承 Pydantic
 对应代码：[请求 Session 的管理](backend/app/db/dependencies.py)、[创建事务](backend/app/services/tasks.py)、[真实 MySQL 接口测试及回滚 fixture](backend/tests/test_business_api_mysql.py)。
 
 建议阅读顺序：先看 `TaskCreate` 的字段定义，再从 `post_task()` 跟到 `create_task()`，最后阅读测试中的 `api_mysql` fixture，分别理解“请求如何校验”“任务如何保存”“测试如何回滚”。
+
+<a id="day4-qa"></a>
+
+### Day 4：知识问答
+
+**1. 为什么用 PATCH 修改状态？非法状态和找不到任务分别由哪一层处理？**
+
+PATCH 用于修改资源的部分字段。本接口的请求体只接受 status，因此客户端提交 `{"status":"done"}` 就能修改状态，无需再次提交标题、负责人等其他字段。`TaskStatusUpdate` 的 `extra="forbid"` 会拒绝夹带标题等额外字段，service 也只给 `task.status` 赋值。三个合法状态复用同一个 `TaskStatus` 类型，避免创建、筛选、修改分别定义不同的可选值。
+
+非法状态是请求内容不符合接口契约：FastAPI 使用 Pydantic 校验，返回 422 和字段错误列表，此时更新 service 尚未执行。合法请求进入 `patch_task_status()`，路由再调用 `update_task_status()`；如果数据库中没有这个任务，service 抛出 `TaskNotFoundError`，事务回滚后由 `main.py` 的异常处理器转成 404 和 `{"detail":"任务不存在"}`。service 无需依赖 FastAPI 的 HTTPException，业务错误与 HTTP 状态码的映射集中在应用层。
+
+因此，合法正整数 ID 但任务不存在时是 404，路径 ID 为 abc、0 或请求体状态为 blocked 时是 422。业务查找失败与输入校验失败分别保留已有的错误格式，Swagger 声明对应响应。
+
+对应代码：[状态与筛选 Schema](backend/app/schemas/task.py)、[任务路由](backend/app/api/tasks.py)、[状态修改 service](backend/app/services/tasks.py)、[异常处理器](backend/app/main.py)。
+
+**2. 为什么已经给 task.status 赋值，还要 flush 和提交？事务如何避免失败后留下部分修改？**
+
+给 ORM 对象赋值首先改变的是 Python 会话中的对象。`flush()` 把待执行的 UPDATE 发送给 MySQL，但数据仍在当前事务内；`refresh()` 重新读取数据库中的字段；`with session.begin()` 正常退出才提交事务。代码把 return 放在事务块之后，因此提交阶段失败也不会向客户端报告 200。
+
+查找时的 `with_for_update=True` 会锁住目标行，让对同一任务的并发状态更新按行串行执行。锁会在事务结束时释放；本次功能允许三个合法状态直接切换，按顺序到达的后续请求仍可以再次修改状态。
+
+事务中的任一步骤发生异常都会回滚，已经 flush 的 UPDATE 也会撤销。真实测试先确认当前事务已读到新状态，再故意让 refresh 阶段抛出异常；下一次请求必须读到旧状态，证明更新没有部分保留。测试的最外层事务随后继续回滚它自己创建的全部记录，不碰原有任务。这里操作的是 InnoDB 业务数据，Day 2 中建表 DDL 的隐式提交限制仍应单独理解。
+
+应用账号目前仅新增 tasks.status 列的 UPDATE 权限，与“只修改状态”的实现对应。其他任务字段保持原值，重复设置同一状态返回相同内容。
+
+对应代码：[状态更新事务](backend/app/services/tasks.py)、[真实 UPDATE 后抛错及回滚测试](backend/tests/test_business_api_mysql.py)、[提交失败响应测试](backend/tests/test_business_api.py)。
+
+**3. status 和 assignee_id 同时筛选为什么用 AND？为什么必须先筛选再分页？**
+
+`GET /tasks?status=todo&assignee_id=1` 表示“负责人为 1 的待办任务”，两个条件都要满足。若改成 OR，其他人的待办任务、或负责人为 1 但已经完成的任务也会混进来。service 只在参数出现时增加对应的 where 条件；省略参数就不限制该字段，合法条件没有匹配数据时返回空数组。
+
+查询的含义相当于下面的 SQL；status 和 assignee_id 使用绑定参数，不直接拼接用户输入：
+
+```sql
+SELECT * FROM tasks
+WHERE status = :status AND assignee_id = :assignee_id
+ORDER BY id
+LIMIT :limit OFFSET :offset;
+```
+
+先筛选，再按 ID 排序并分页，才能得到符合条件的数据页。假设原始前 100 条都不属于员工 1，但第 101 条符合条件，若先取原始前 100 条再用 Python 筛选，就会错误地返回空列表。`TaskListQuery` 继承已有分页字段，再增加两个可选筛选字段；URL 中的负责人 ID 会解析成整数，并检查范围。
+
+对应代码：[TaskListQuery](backend/app/schemas/task.py)、[列表查询条件](backend/app/services/tasks.py)、[组合筛选与分页的真实测试](backend/tests/test_business_api_mysql.py)。
+
+建议阅读顺序：先看 `TaskStatusUpdate` 与 `TaskListQuery`，再分别跟踪 PATCH 路由到更新事务、GET 路由到筛选查询，最后阅读真实回滚测试，核对接口行为与数据库行为的对应关系。
+
+<a id="day5-qa"></a>
+
+### Day 5：知识问答
+
+**1. ref、reactive 和 v-model 在这些页面里分别做什么？填写表单后，任务就保存了吗？**
+
+`ref` 用于保存可变化的页面状态，例如任务数组、加载标记、当前筛选和弹窗是否打开。JavaScript 中通过 `.value` 读写 ref，模板会自动取出其中的值。`reactive` 让整个对象的字段可被 Vue 跟踪，创建表单使用 `reactive` 保存 title、status、assignee_id 等字段，直接修改 `form.title` 就会触发相关界面的更新。
+
+`v-model` 把输入控件与状态连接起来：用户输入会修改变量，变量变化也会显示在控件中。TaskForm 的 `v-model` 则通过 modelValue 属性和 update:modelValue 事件与父页面同步弹窗开关。填写过程只改变浏览器内存，任务要经过 `createTask()` 发送 POST、后端校验和 MySQL 提交后才保存。成功响应带有真实 ID，页面据此提示创建成功；刷新浏览器仍能读到这条记录，才说明持久化链路可用。
+
+对应代码：[创建表单](frontend/src/components/TaskForm.vue)、[任务页面状态](frontend/src/views/TasksView.vue)、[导航容器](frontend/src/App.vue)。
+
+**2. 为什么把 fetch 封装到统一 API 模块？VITE_API_BASE_URL 为什么只能保存公开地址？**
+
+每个业务页面都需要处理后端地址、查询参数、JSON、HTTP 状态码、取消和超时。如果分别写在页面里，错误提示和处理规则容易不一致。`client.js` 集中完成这些公共工作，`tasks.js` 等资源模块再负责具体路径与响应检查；页面主要处理加载状态、用户操作和数据展示。读取目录选项也通过真实分页 API 完成，不在界面里填充假员工或假部门。
+
+例如后端 422 的 detail 为数组时，客户端根据 `loc` 找到 title 等字段，生成 fieldErrors；TaskForm 把错误显示到对应 ElFormItem。detail 为“负责人不存在”等字符串时，则展示业务提示。中文状态标签和英文枚举值分别管理，界面显示“进行中”，请求实际发送 in_progress。
+
+`VITE_API_BASE_URL` 在开发时被 Vite 读取，构建时进入前端资源。浏览器能读取这些资源，所以这里只配置后端公开地址。数据库账号密码仍由 FastAPI 从项目根目录 `.env` 读取；前端通过 HTTP 调用后端，后端再访问 MySQL。更改前端环境变量后需要重启 Vite 或重新构建。
+
+对应代码：[统一 API 客户端](frontend/src/api/client.js)、[任务 API](frontend/src/api/tasks.js)、[目录分页](frontend/src/api/employees.js)、[前端公开配置示例](frontend/.env.example)。
+
+**3. 为什么状态更新要等待服务端成功？快速筛选为何要取消旧请求，创建失败为何不能自动重试？**
+
+用户选择新状态后，网络请求和数据库提交都可能失败。页面先禁用该任务行的操作，等待 PATCH 成功，再重新读取当前筛选结果。失败时保留旧状态并提示错误，可以避免界面显示“已完成”但数据库仍是“待办”。如果新状态不再满足当前筛选，刷新后任务从当前列表消失是正确行为。
+
+读取请求的返回顺序可能不同于发送顺序。例如先查询待办，再立刻查询已完成；第一次请求若较慢，可能在第二次之后才返回。页面使用 AbortController 取消旧请求，并核对请求序号，只有当前查询的响应能写入状态。切换页面时也取消读取，避免离开的页面继续更新界面。
+
+创建任务的 POST 没有自动去重机制。超时或连接中断只表示浏览器没确认结果，后端可能已经保存；自动重发会产生重复任务。因此请求模块不自动重试写入，提交按钮在请求期间禁用，结果不确定时提示先刷新核实。后端的数据库事务负责一次请求内部的提交与回滚，前端的加载和请求管理则负责让用户看到与实际结果一致的反馈。
+
+对应代码：[状态更新与请求序号](frontend/src/views/TasksView.vue)、[超时和写入结果不确定性](frontend/src/api/client.js)、[防重复提交与错误保留](frontend/src/components/TaskForm.vue)、[请求模块测试](frontend/tests/api-client.test.js)。
 
 参考：[FastAPI 跨域说明](https://fastapi.tiangolo.com/tutorial/cors/)、[Vite 入门](https://vite.dev/guide/)、[Element Plus 使用指南](https://element-plus.org/en-US/guide/quickstart.html)、[SQLAlchemy 结构反射](https://docs.sqlalchemy.org/en/21/core/reflection.html)、[SQLAlchemy 会话与事务](https://docs.sqlalchemy.org/en/21/orm/session_basics.html)、[ORM SELECT 查询](https://docs.sqlalchemy.org/en/21/orm/queryguide/select.html)、[MySQL 命名锁](https://dev.mysql.com/doc/refman/8.0/en/locking-functions.html)、[MySQL DDL 隐式提交](https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html)。
 

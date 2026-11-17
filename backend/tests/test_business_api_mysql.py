@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.config import DatabaseSettings
@@ -120,3 +121,110 @@ def test_mysql_unassigned_defaults_and_invalid_creation(api_mysql):
     ):
         assert client.post("/tasks", json=body).status_code == 422
     assert client.get("/tasks/2147483647").status_code == 404
+
+
+def create_test_task(client, title, **values):
+    response = client.post("/tasks", json={"title": title, **values})
+    assert response.status_code == 201
+    return response.json()
+
+
+@pytest.mark.parametrize("status", ["todo", "in_progress", "done"])
+def test_mysql_patch_status_and_repeated_request(api_mysql, status):
+    client, title, employee_id, _ = api_mysql
+    before = create_test_task(
+        client, title, assignee_id=employee_id, priority="high", description="只修改状态",
+        due_date="2026-11-20",
+    )
+    path = f"/tasks/{before['id']}/status"
+    response = client.patch(path, json={"status": status})
+    assert response.status_code == 200
+    expected = {**before, "status": status}
+    assert response.json() == expected
+    assert client.get(f"/tasks/{before['id']}").json() == expected
+    repeated = client.patch(path, json={"status": status})
+    assert repeated.status_code == 200
+    assert repeated.json() == expected
+
+
+def test_mysql_patch_missing_and_invalid_request_leave_task_unchanged(api_mysql):
+    client, title, _, _ = api_mysql
+    before = create_test_task(client, title)
+    for body in ({}, {"status": None}, {"status": "blocked"}, {"status": "done", "title": "修改标题"}):
+        assert client.patch(f"/tasks/{before['id']}/status", json=body).status_code == 422
+        assert client.get(f"/tasks/{before['id']}").json() == before
+    missing = client.patch("/tasks/2147483647/status", json={"status": "done"})
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "任务不存在"}
+
+
+def test_mysql_task_filters_and_pagination(api_mysql):
+    client, title, employee_id, _ = api_mysql
+    records = [
+        create_test_task(client, title, assignee_id=employee_id, status="todo"),
+        create_test_task(client, title, assignee_id=employee_id, status="in_progress"),
+        create_test_task(client, title, assignee_id=employee_id, status="done"),
+        create_test_task(client, title, assignee_id=employee_id, status="todo"),
+    ]
+    unassigned = create_test_task(client, title)
+    filtered = client.get("/tasks", params={"assignee_id": employee_id})
+    assert filtered.status_code == 200
+    assert filtered.json() == records
+    for status in ("todo", "in_progress", "done"):
+        response = client.get("/tasks", params={"status": status, "assignee_id": employee_id})
+        assert response.status_code == 200
+        assert response.json() == [record for record in records if record["status"] == status]
+    page = client.get("/tasks", params={"status": "todo", "assignee_id": employee_id, "offset": 1, "limit": 1})
+    assert page.status_code == 200
+    assert page.json() == [records[3]]
+    empty = client.get("/tasks", params={"assignee_id": 2147483647})
+    assert empty.status_code == 200
+    assert empty.json() == []
+    assert unassigned not in filtered.json()
+
+    # 单独按状态筛选可能包含已有业务数据，读取全部分页并核对结果，不修改它们。
+    rows = []
+    offset = 0
+    while True:
+        response = client.get("/tasks", params={"status": "todo", "offset": offset})
+        assert response.status_code == 200
+        page_rows = response.json()
+        assert all(row["status"] == "todo" for row in page_rows)
+        rows.extend(page_rows)
+        if len(page_rows) < 100:
+            break
+        offset += 100
+    assert records[0] in rows and records[3] in rows and unassigned in rows
+
+    # 更新后任务应从旧状态筛选结果中消失，并出现在新状态结果中。
+    assert client.patch(f"/tasks/{records[0]['id']}/status", json={"status": "done"}).status_code == 200
+    todo = client.get("/tasks", params={"status": "todo", "assignee_id": employee_id}).json()
+    done = client.get("/tasks", params={"status": "done", "assignee_id": employee_id}).json()
+    assert [row["id"] for row in todo] == [records[3]["id"]]
+    assert [row["id"] for row in done] == [records[0]["id"], records[2]["id"]]
+
+
+def test_mysql_update_rolls_back_after_real_flush(api_mysql, monkeypatch):
+    client, title, _, _ = api_mysql
+    before = create_test_task(client, title)
+    original_refresh = Session.refresh
+    observed_status = []
+
+    def fail_after_flush(session, instance, *args, **kwargs):
+        if isinstance(instance, Task) and instance.id == before["id"]:
+            # 已真实执行 UPDATE，在当前事务中读到新值，再故意失败以验证回滚。
+            observed_status.append(session.scalar(select(Task.status).where(Task.id == instance.id)))
+            raise OperationalError("private SQL", {}, RuntimeError("private driver detail"))
+        return original_refresh(session, instance, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Session, "refresh", fail_after_flush)
+        response = client.patch(f"/tasks/{before['id']}/status", json={"status": "done"})
+    assert observed_status == ["done"]
+    assert response.status_code == 503
+    assert "private" not in response.text
+    assert client.get(f"/tasks/{before['id']}").json() == before
+    # 回滚后新的请求仍可正常提交更新。
+    recovered = client.patch(f"/tasks/{before['id']}/status", json={"status": "in_progress"})
+    assert recovered.status_code == 200
+    assert recovered.json() == {**before, "status": "in_progress"}

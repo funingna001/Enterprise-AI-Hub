@@ -28,11 +28,11 @@ def create_app() -> FastAPI:
 
     application = FastAPI(title=settings.app_name, version="0.2.0", lifespan=lifespan)
     application.state.database = database
-    # 只向明确配置的来源开放业务 GET/POST 和 JSON 请求头。
+    # 只向明确配置的来源开放业务 GET/POST/PATCH 和 JSON 请求头。
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PATCH"],
         allow_headers=["Content-Type"],
         allow_credentials=False,
     )

@@ -193,18 +193,106 @@ def test_health_and_openapi_work_without_database_config(monkeypatch):
         schema = client.get("/openapi.json").json()
         assert set(schema["paths"]) == {
             "/health", "/departments", "/employees", "/tasks", "/tasks/{id}",
+            "/tasks/{id}/status",
+        }
+        assert "patch" in schema["paths"]["/tasks/{id}/status"]
+        assert {item["name"] for item in schema["paths"]["/tasks"]["get"]["parameters"]} == {
+            "offset", "limit", "status", "assignee_id",
         }
         assert client.get("/tasks").status_code == 503
         assert app.state.database.engine is None
 
 
-def test_post_json_preflight():
+@pytest.mark.parametrize("method", ["POST", "PATCH"])
+def test_json_write_preflight(method):
     with TestClient(create_app()) as client:
         response = client.options("/tasks", headers={
             "Origin": "http://localhost:5173",
-            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Method": method,
             "Access-Control-Request-Headers": "content-type",
         })
         assert response.status_code == 200
-        assert "POST" in response.headers["access-control-allow-methods"]
+        assert method in response.headers["access-control-allow-methods"]
         assert "content-type" in response.headers["access-control-allow-headers"].lower()
+
+
+@pytest.mark.parametrize("status", ["todo", "in_progress", "done"])
+def test_patch_status_preserves_other_fields_and_commits(api, status):
+    client, session = api
+    task = task_record(description="保持原说明", assignee_id=7, priority="high")
+    session.get.return_value = task
+    before = client.get("/tasks/42").json()
+    session.get.reset_mock()
+    response = client.patch("/tasks/42/status", json={"status": status})
+    assert response.status_code == 200
+    assert response.json() == {**before, "status": status}
+    session.get.assert_called_once_with(Task, 42, with_for_update=True)
+    session.begin.return_value.__exit__.assert_called_once_with(None, None, None)
+
+
+def test_patch_missing_task_returns_404_without_updating(api):
+    client, session = api
+    session.get.return_value = None
+    response = client.patch("/tasks/2147483647/status", json={"status": "done"})
+    assert response.status_code == 404
+    assert response.json() == {"detail": "任务不存在"}
+    session.flush.assert_not_called()
+    assert session.begin.return_value.__exit__.call_args.args[0].__name__ == "TaskNotFoundError"
+
+
+@pytest.mark.parametrize("values", [
+    {}, {"status": None}, {"status": "blocked"}, {"status": "DONE"},
+    {"status": " done "}, {"status": 1}, {"status": True},
+    {"status": "done", "title": "越权修改标题"},
+])
+def test_invalid_status_body_never_enters_update_service(api, values):
+    client, session = api
+    response = client.patch("/tasks/42/status", json=values)
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+    session.begin.assert_not_called()
+    session.get.assert_not_called()
+    session.flush.assert_not_called()
+
+
+@pytest.mark.parametrize("task_id", ["0", "-1", "abc", "2147483648"])
+def test_invalid_patch_id_never_queries(api, task_id):
+    client, session = api
+    assert client.patch(f"/tasks/{task_id}/status", json={"status": "done"}).status_code == 422
+    session.begin.assert_not_called()
+
+
+@pytest.mark.parametrize("phase", ["flush", "commit"])
+def test_failed_status_update_returns_error_instead_of_200(api, phase):
+    client, session = api
+    session.get.return_value = task_record()
+    error = OperationalError("private SQL", {}, RuntimeError("private password"))
+    if phase == "flush":
+        session.flush.side_effect = error
+    else:
+        session.begin.return_value.__exit__.side_effect = error
+    response = client.patch("/tasks/42/status", json={"status": "done"})
+    assert response.status_code == 503
+    assert response.json() == {"detail": "数据库暂不可用"}
+    assert "private" not in response.text
+
+
+def test_status_integrity_conflict_is_redacted(api):
+    client, session = api
+    session.get.return_value = task_record()
+    session.flush.side_effect = IntegrityError("private SQL", {}, RuntimeError("private password"))
+    response = client.patch("/tasks/42/status", json={"status": "done"})
+    assert response.status_code == 409
+    assert response.json() == {"detail": "任务状态更新发生数据冲突，请重试"}
+    assert "private" not in response.text
+
+
+@pytest.mark.parametrize("query", [
+    "status=blocked", "status=DONE", "status=", "assignee_id=0", "assignee_id=-1",
+    "assignee_id=abc", "assignee_id=true", "assignee_id=null", "assignee_id=2147483648",
+])
+def test_invalid_task_filters_never_query(api, query):
+    client, session = api
+    response = client.get("/tasks?" + query)
+    assert response.status_code == 422
+    session.scalars.assert_not_called()

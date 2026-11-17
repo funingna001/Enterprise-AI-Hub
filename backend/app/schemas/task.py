@@ -3,10 +3,24 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.error import Pagination
+
 
 TaskStatus = Literal["todo", "in_progress", "done"]
 TaskPriority = Literal["low", "medium", "high"]
 EmployeeId = Annotated[int, Field(strict=True, gt=0, le=2147483647)]
+
+
+class TaskListQuery(Pagination):
+    status: TaskStatus | None = None
+    # URL 查询参数是字符串，需要解析为整数；请求体的 EmployeeId 则严格要求整数。
+    assignee_id: int | None = Field(default=None, gt=0, le=2147483647)
+
+
+class TaskStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: TaskStatus = Field(examples=["in_progress"])
 
 
 class TaskCreate(BaseModel):
