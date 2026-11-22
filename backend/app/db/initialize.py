@@ -1,4 +1,3 @@
-import hashlib
 import re
 
 from sqlalchemy import CheckConstraint, Connection, Engine, String, UniqueConstraint, inspect, text
@@ -21,15 +20,16 @@ def normalize_sql(value: object) -> str:
     )
 
 
-def validate_existing_table(connection: Connection, inspector, table) -> None:
+def validate_existing_table(connection: Connection, inspector, table, *, omit_columns=()) -> None:
     """比较列、约束及必要索引；差异只报告，不执行 ALTER。"""
     def reject(detail: str) -> None:
         raise SchemaMismatchError(f"{table.name}：{detail}；未修改已有结构。")
 
     columns = {column["name"]: column for column in inspector.get_columns(table.name)}
-    if set(columns) != set(table.columns.keys()):
+    expected_columns = [column for column in table.columns if column.name not in omit_columns]
+    if set(columns) != {column.name for column in expected_columns}:
         reject("字段集合不一致")
-    for expected in table.columns:
+    for expected in expected_columns:
         actual = columns[expected.name]
         expected_type = str(expected.type.compile(dialect=connection.dialect)).lower()
         actual_type = str(actual["type"].compile(dialect=connection.dialect)).lower()
@@ -51,7 +51,7 @@ def validate_existing_table(connection: Connection, inspector, table) -> None:
         reject("主键不一致")
 
     expected_foreign_keys = {
-        (tuple(fk.column_keys), tuple(element.column.table.name for element in fk.elements),
+        (tuple(fk.column_keys), (fk.referred_table.name,),
          tuple(element.column.name for element in fk.elements), fk.ondelete or "RESTRICT",
          fk.onupdate or "RESTRICT")
         for fk in table.foreign_key_constraints
@@ -106,7 +106,7 @@ def validate_existing_table(connection: Connection, inspector, table) -> None:
         reject("字符集或排序规则不一致")
 
 
-def plan_initialization(connection: Connection) -> list[str]:
+def plan_initialization(connection: Connection, *, metadata=None, omit_tables=(), omit_columns=None) -> list[str]:
     """先完整检查所有已有同名对象，全部兼容后才返回缺失表。"""
     if connection.dialect.name != "mysql":
         raise SchemaMismatchError("初始化只支持已验证的 MySQL 8。")
@@ -120,33 +120,23 @@ def plan_initialization(connection: Connection) -> list[str]:
     tables = set(inspector.get_table_names())
     views = set(inspector.get_view_names())
     missing = []
-    for table in Base.metadata.sorted_tables:
+    for table in (metadata if metadata is not None else Base.metadata).sorted_tables:
+        if table.name in omit_tables:
+            if table.name in tables or table.name in views:
+                raise SchemaMismatchError(f"{table.name} 与已登记的版本不符，请检查迁移状态。")
+            continue
         if table.name in views:
             raise SchemaMismatchError(f"{table.name} 已是视图，停止初始化。")
         if table.name in tables:
-            validate_existing_table(connection, inspector, table)
+            validate_existing_table(connection, inspector, table, omit_columns=(omit_columns or {}).get(table.name, ()))
         else:
             missing.append(table.name)
     return missing
 
 
 def initialize_database(engine: Engine, *, apply: bool = False) -> list[str]:
-    """默认只预览；显式 apply 才建缺失表，从不删除或修复已有表。"""
+    """历史接口保留只读检查；所有建表统一经受保护的迁移入口。"""
+    if apply:
+        raise SchemaMismatchError("建表已统一交给迁移工具，请使用 scripts.migrate upgrade --apply。")
     with engine.connect() as connection:
-        if not apply:
-            return plan_initialization(connection)
-        # 同一开发库的本工具串行执行；锁只在当前物理连接上持有。
-        lock_name = "eah_init_" + hashlib.sha256(engine.url.database.encode()).hexdigest()[:32]
-        locked = connection.execute(text("SELECT GET_LOCK(:name, 5)"), {"name": lock_name}).scalar_one()
-        if locked != 1:
-            raise SchemaMismatchError("另一个初始化正在运行，请稍后重试。")
-        try:
-            missing = plan_initialization(connection)
-            for name in missing:
-                Base.metadata.tables[name].create(connection, checkfirst=True)
-                print(f"已创建表：{name}", flush=True)
-            # 建表后重新反射，确认实际结构；DDL 不能作为整体回滚。
-            plan_initialization(connection)
-            return missing
-        finally:
-            connection.execute(text("SELECT RELEASE_LOCK(:name)"), {"name": lock_name})
+        return plan_initialization(connection)

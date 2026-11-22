@@ -10,10 +10,10 @@ from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 
-from app.core.config import DatabaseSettings
+from app.db.testing import create_test_database_engine
 from app.db.initialize import initialize_database
-from app.db.session import create_database_engine
 from app.models import Employee, Task
+from app.models.identity import INITIAL_ORGANIZATION_ID
 from scripts.query_examples import TASK_STATUSES, build_query_examples
 
 
@@ -166,14 +166,12 @@ def test_query_examples_do_not_autoflush_pending_objects(monkeypatch) -> None:
 
 
 @pytest.fixture
-def mysql_connection() -> Iterator[Connection]:
-    """仅预检现有开发或测试库；只读事务结束后回滚，不建表或提交。"""
-    settings = DatabaseSettings()
-    if not settings.name.endswith(("_dev", "_test")):
-        pytest.fail("真实查询测试只允许名称以 _dev 或 _test 结尾的库")
-    engine = create_database_engine(settings)
+def mysql_connection(test_database_settings) -> Iterator[Connection]:
+    """仅预检独立测试库；只读事务结束后回滚，不建表或提交。"""
+    settings = test_database_settings
+    engine = create_test_database_engine(settings)
     try:
-        assert initialize_database(engine, apply=False) == [], "请先显式初始化三表"
+        assert initialize_database(engine, apply=False) == [], "请先执行 scripts.migrate --target test upgrade --apply"
         with engine.connect() as connection:
             transaction = connection.begin()
             try:
@@ -212,7 +210,8 @@ def test_mysql_query_examples_match_existing_rows(mysql_connection) -> None:
         assert all(task["status"] == "todo" for task in result["todo_tasks"])
         for status in TASK_STATUSES:
             expected_count = session.scalar(
-                select(func.count(Task.id)).where(Task.status == status)
+                select(func.count(Task.id)).where(Task.organization_id == INITIAL_ORGANIZATION_ID,
+                                                  Task.archived_at.is_(None), Task.status == status)
             )
             assert result["status_counts"][status] == expected_count
         assert not session.new and not session.dirty and not session.deleted

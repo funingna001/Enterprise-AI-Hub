@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Department, Employee, Task
+from app.models.identity import INITIAL_ORGANIZATION_ID
 
 
 QUERY_LIMIT = 20
@@ -38,10 +39,12 @@ def build_query_examples(session: Session) -> dict:
         )
         .select_from(Employee)
         .join(Department, Employee.department_id == Department.id)
+        .where(Employee.organization_id == INITIAL_ORGANIZATION_ID)
         .order_by(Employee.id)
         .limit(QUERY_LIMIT)
     )
     # 两次左连接保留未分配负责人的任务，相应员工及部门字段返回 None。
+    task_scope = (Task.organization_id == INITIAL_ORGANIZATION_ID, Task.archived_at.is_(None))
     task_query = (
         select(
             Task.id,
@@ -59,12 +62,15 @@ def build_query_examples(session: Session) -> dict:
         .select_from(Task)
         .outerjoin(Employee, Task.assignee_id == Employee.id)
         .outerjoin(Department, Employee.department_id == Department.id)
+        .where(*task_scope)
         .order_by(Task.id)
         .limit(QUERY_LIMIT)
     )
     todo_query = task_query.where(Task.status == "todo")
     # 统计全部任务，不受上面示例列表最多 20 条的限制。
-    counts_query = select(Task.status, func.count(Task.id).label("count")).group_by(
+    counts_query = select(Task.status, func.count(Task.id).label("count")).where(
+        *task_scope
+    ).group_by(
         Task.status
     )
 

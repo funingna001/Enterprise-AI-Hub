@@ -52,8 +52,25 @@ button:focus-visible, a:focus-visible { outline: 3px solid #85b8b1; outline-offs
 .filter-bar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
 .filter-bar label, .filter-field { display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #657685; }
 .filter-bar .el-select { width: 190px; }
+.filter-bar input[type="search"], .filter-bar input[type="date"] {
+  font: inherit; font-size: 14px; height: 32px; padding: 0 8px; border: 1px solid #cdd5df; border-radius: 4px;
+  max-width: 100%; background: white;
+}
+.filter-bar label:has(input[type="checkbox"]) { flex-direction: row; align-items: center; min-height: 32px; }
+.task-title-link { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
 .filter-bar .el-form-item { margin: 0; }
 .table-scroll { max-width: 100%; overflow: auto; }
+.task-stats { margin-bottom: 24px; }
+.stats-caption { margin: 0 0 12px; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.stats-card { min-width: 0; border: 1px solid #e1e7ec; border-top: 3px solid #8b97a3; border-radius: 9px; padding: 16px 18px; background: #fafcfc; }
+.stats-card dt { font-size: 12px; color: #657685; }
+.stats-card dd { margin: 10px 0 0; font-size: 30px; font-weight: 650; line-height: 1.2; color: #293f4e; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.stats-total { border-top-color: #176b66; }
+.stats-in_progress { border-top-color: #c79538; }
+.stats-done { border-top-color: #4f9468; }
+.stats-error { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.stats-error .el-alert { flex: 1; }
 .el-table { --el-table-header-bg-color: #f7f9fa; --el-table-header-text-color: #6b7b88; --el-table-border-color: #edf0f3; font-size: 13px; }
 .el-table th.el-table__cell { font-weight: 500; height: 44px; }
 .el-table td.el-table__cell { padding: 14px 0; }
@@ -73,6 +90,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid #85b8b1; outline-offs
 .page-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 22px; margin-top: 4px; }
 .page-footer p { font-size: 12px; color: #81909d; margin: 0; }
 .page-actions { display: flex; align-items: center; gap: 10px; }
+.page-actions .el-button + .el-button, .row-actions .el-button + .el-button { margin-left: 0; }
+.row-actions { display: flex; gap: 8px; white-space: nowrap; }
+.resource-details { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 16px; margin: 0; }
+.resource-details dt { color: #657685; }
+.resource-details dd { margin: 0; overflow-wrap: anywhere; color: #293f4e; }
+.confirmation-copy { line-height: 1.8; margin: 0 0 18px; overflow-wrap: anywhere; }
+.dialog-error { margin-top: 16px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
 .form-grid .full-width { grid-column: 1 / -1; }
@@ -102,6 +126,9 @@ code { font-family: Consolas, monospace; font-size: 12px; }
   .workspace-header { padding-inline: 24px; }
 }
 @media (max-width: 720px) {
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stats-card { padding: 14px; }
+  .stats-error { flex-direction: column; align-items: flex-start; }
   .workspace { flex-direction: column; }
   .sidebar { width: 100%; flex: none; padding: 18px 16px 12px; border-right: 0; border-bottom: 1px solid #e2e7ec; }
   .brand { font-size: 15px; }
@@ -128,3 +155,10 @@ code { font-family: Consolas, monospace; font-size: 12px; }
   .card-footer { flex-direction: column; align-items: flex-start; }
   .el-dialog { --el-dialog-padding-primary: 18px; }
 }
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.auth-card { width: min(100%, 420px); padding: clamp(22px, 5vw, 36px); background: #fff; border: 1px solid #e2e7ec; border-radius: 14px; box-shadow: 0 16px 40px #203b5912; }
+.auth-card h1 { margin: 24px 0 20px; font-size: 24px; }
+.auth-card .el-alert { margin-bottom: 16px; }
+.auth-card .el-form > .el-button { width: 100%; }
+.session-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.session-controls span { overflow-wrap: anywhere; }

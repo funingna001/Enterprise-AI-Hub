@@ -1,10 +1,12 @@
 import hashlib
 
-from sqlalchemy import Engine, or_, select, text
+from sqlalchemy import Engine, and_, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.db.demo_data import DEMO_PREFIX, DEMO_TABLES
 from app.db.initialize import plan_initialization
+from app.models import Employee, Organization, Task
+from app.models.identity import INITIAL_ORGANIZATION_ID
 
 
 class DemoSeedConflictError(ValueError):
@@ -23,12 +25,14 @@ def plan_demo_seed(session: Session) -> dict[str, list[dict]]:
             label_column = getattr(model, label_field)
             candidates = session.scalars(select(model).where(or_(
                 model.id.in_(expected),
-                label_column.startswith(DEMO_PREFIX, autoescape=True),
+                and_(model.organization_id == INITIAL_ORGANIZATION_ID,
+                     label_column.startswith(DEMO_PREFIX, autoescape=True)),
             ))).all()
             existing_ids = set()
             for candidate in candidates:
                 record = expected.get(candidate.id)
-                if record is None or getattr(candidate, label_field) != record[label_field]:
+                if (record is None or candidate.organization_id != INITIAL_ORGANIZATION_ID
+                        or getattr(candidate, label_field) != record[label_field]):
                     raise DemoSeedConflictError(
                         f"{model.__tablename__} 的 ID {candidate.id} 与演示清单冲突；没有覆盖原记录。"
                     )
@@ -44,7 +48,11 @@ def fill_demo_seed(session: Session) -> dict[str, int]:
     missing = plan_demo_seed(session)
     for model, _, _ in DEMO_TABLES:
         for record in missing[model.__tablename__]:
-            session.add(model(**record))
+            attrs = {**record, "organization_id": INITIAL_ORGANIZATION_ID}
+            if model is Task and record.get("assignee_id") is not None:
+                employee = session.get(Employee, record["assignee_id"])
+                attrs["department_id"] = employee.department_id
+            session.add(model(**attrs))
         # 先让父表记录进入当前事务，随后写入外键引用。
         session.flush()
     return {name: len(records) for name, records in missing.items()}
@@ -70,6 +78,8 @@ def seed_demo_data(engine: Engine, *, apply: bool = False) -> dict:
             with Session(bind=connection, expire_on_commit=False) as session:
                 if apply:
                     with session.begin():
+                        if session.get(Organization, INITIAL_ORGANIZATION_ID, with_for_update=True) is None:
+                            raise DemoSeedConflictError("初始组织缺失，请先检查迁移。")
                         counts = fill_demo_seed(session)
                 else:
                     counts = {name: len(rows) for name, rows in plan_demo_seed(session).items()}

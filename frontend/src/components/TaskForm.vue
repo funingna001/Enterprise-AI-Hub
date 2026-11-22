@@ -5,17 +5,18 @@ import {
   ElInput, ElOption, ElSelect,
 } from 'element-plus'
 import { createTask } from '../api/tasks.js'
-import { TASK_PRIORITY_OPTIONS, TASK_STATUS_OPTIONS } from '../constants/tasks.js'
+import { isTaskDueDateDisabled, TASK_PRIORITY_OPTIONS, TASK_STATUS_OPTIONS } from '../constants/tasks.js'
 
 const props = defineProps({
   modelValue: Boolean,
+  chooseDepartment: Boolean,
   employees: { type: Array, default: () => [] },
   departments: { type: Array, default: () => [] },
   lookupLoading: Boolean,
   lookupError: { type: String, default: '' },
 })
 const emit = defineEmits(['update:modelValue', 'created', 'retry-lookups'])
-const initial = () => ({ title: '', description: '', assignee_id: null, status: 'todo', priority: 'medium', due_date: null })
+const initial = () => ({ title: '', description: '', assignee_id: null, department_id: null, status: 'todo', priority: 'medium', due_date: null })
 const form = reactive(initial())
 const fieldErrors = reactive({})
 const errorMessage = ref('')
@@ -38,7 +39,7 @@ function clearErrors() {
 }
 
 function employeeLabel(employee) {
-  return `${employee.name}（${departmentNames.value.get(employee.department_id) ?? `部门 #${employee.department_id}`}）`
+  return `${employee.name}（${departmentNames.value.get(employee.department_id) ?? `部门 #${employee.department_id}`} · #${employee.id}）`
 }
 
 function closeDialog(value = false) {
@@ -50,9 +51,20 @@ function clearAssignee() {
   delete fieldErrors.assignee_id
 }
 
+function validateDueDate() {
+  if (isTaskDueDateDisabled(form.status, form.due_date)) {
+    fieldErrors.due_date = '待办或进行中任务的截止日期不能早于今天（北京时间）'
+  } else {
+    delete fieldErrors.due_date
+  }
+}
+
+watch(() => [form.status, form.due_date], validateDueDate)
+
 async function submit() {
   if (submitting.value || props.lookupLoading) return
   clearErrors()
+  validateDueDate()
   const title = form.title.trim()
   if (!title) fieldErrors.title = '请输入任务标题，不能只填写空格。'
   else if (Array.from(title).length > 200) fieldErrors.title = '任务标题不能超过 200 个字符。'
@@ -70,6 +82,7 @@ async function submit() {
       title,
       description: form.description || null,
       assignee_id: form.assignee_id ?? null,
+      department_id: form.assignee_id ? null : (form.department_id || null),
       status: form.status,
       priority: form.priority,
       due_date: form.due_date || null,
@@ -115,7 +128,12 @@ async function submit() {
         <ElSelect v-model="form.assignee_id" aria-label="负责人" placeholder="未分配" clearable filterable :loading="lookupLoading" :disabled="submitting || lookupLoading || !!lookupError" @change="delete fieldErrors.assignee_id">
           <ElOption v-for="employee in employees" :key="employee.id" :label="employeeLabel(employee)" :value="employee.id" />
         </ElSelect>
-        <p class="field-help">留空表示暂不分配负责人。</p>
+        <p class="field-help">选定负责人后，任务归入其所属部门。</p>
+      </ElFormItem>
+      <ElFormItem v-if="chooseDepartment && !form.assignee_id" label="任务部门" :error="fieldErrors.department_id">
+        <ElSelect v-model="form.department_id" aria-label="任务部门" clearable placeholder="组织任务池" :disabled="submitting || lookupLoading || !!lookupError">
+          <ElOption v-for="department in departments" :key="department.id" :label="department.name" :value="department.id" />
+        </ElSelect>
       </ElFormItem>
       <div class="form-grid">
         <ElFormItem label="初始状态" :error="fieldErrors.status">
@@ -130,7 +148,7 @@ async function submit() {
         </ElFormItem>
       </div>
       <ElFormItem label="截止日期" :error="fieldErrors.due_date">
-        <ElDatePicker v-model="form.due_date" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" aria-label="截止日期" placeholder="选择日期，可选" :disabled="submitting" @change="delete fieldErrors.due_date" />
+        <ElDatePicker v-model="form.due_date" type="date" value-format="YYYY-MM-DD" format="YYYY-MM-DD" aria-label="截止日期" placeholder="选择日期，可选" :disabled="submitting" :disabled-date="date => isTaskDueDateDisabled(form.status, date)" />
       </ElFormItem>
     </ElForm>
     <template #footer>

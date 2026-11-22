@@ -17,16 +17,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Enterprise AI Hub 数据库工具")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="只执行 SELECT 1 检查连接")
-    initialize = commands.add_parser("init", help="检查结构并显式创建缺失表")
+    initialize = commands.add_parser("init", help="只读检查结构；建表已交给迁移工具")
     mode = initialize.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true", help="只检查和预览")
-    mode.add_argument("--apply", action="store_true", help="确认创建缺失表")
+    mode.add_argument("--apply", action="store_true", help="旧入口已停用，改用 scripts.migrate")
     seed = commands.add_parser("seed", help="只补缺失演示记录，不覆盖已有数据")
     seed_mode = seed.add_mutually_exclusive_group(required=True)
     seed_mode.add_argument("--dry-run", action="store_true", help="只预览缺失演示记录")
     seed_mode.add_argument("--apply", action="store_true", help="事务提交缺失演示记录")
     commands.add_parser("query-examples", help="执行只读 ORM 查询示例")
     args = parser.parse_args(argv)
+
+    if args.command == "init" and args.apply:
+        print("建表入口已迁移：请使用 python -m scripts.migrate --target dev|test plan，然后 upgrade --apply；已有完整三表先 baseline --apply。", file=sys.stderr)
+        return 2
 
     try:
         settings = DatabaseSettings()

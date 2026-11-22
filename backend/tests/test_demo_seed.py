@@ -7,18 +7,18 @@ import pytest
 from sqlalchemy import func, insert, select, text
 from sqlalchemy.orm import Session
 
-from app.core.config import DatabaseSettings
+from app.db.testing import create_test_database_engine
 from app.db import seed as seed_module
 from app.db.demo_data import DEMO_TABLES, DEMO_TASKS
 from app.db.initialize import initialize_database
 from app.db.seed import DemoSeedConflictError, fill_demo_seed, plan_demo_seed, seed_demo_data
-from app.db.session import create_database_engine
 from app.models import Department, Task
 
 
 def fake_session(rows_by_table):
     session = MagicMock()
     session.new = session.dirty = session.deleted = set()
+    session.get.side_effect = lambda model, key, **kwargs: SimpleNamespace(department_id=key)
     session.scalars.side_effect = [SimpleNamespace(all=lambda rows=rows: rows) for rows in rows_by_table]
     return session
 
@@ -35,7 +35,7 @@ def test_empty_plan_previews_every_record_without_writing() -> None:
 
 
 def test_recognized_records_are_kept_even_after_business_fields_change() -> None:
-    rows = [[SimpleNamespace(**record) for record in records] for _, _, records in DEMO_TABLES]
+    rows = [[SimpleNamespace(organization_id=1, **record) for record in records] for _, _, records in DEMO_TABLES]
     rows[1][0].department_id = 2
     rows[2][0].status = "done"
     rows[2][0].assignee_id = None
@@ -59,7 +59,7 @@ def test_any_ownership_conflict_stops_before_any_insert(table_index, conflict_ki
         "id": 99, label: "[DEMO] 非清单演示记录",
     }
     rows = [[], [], []]
-    rows[table_index] = [SimpleNamespace(**values)]
+    rows[table_index] = [SimpleNamespace(organization_id=1, **values)]
     session = fake_session(rows)
     with pytest.raises(DemoSeedConflictError, match=model.__tablename__):
         fill_demo_seed(session)
@@ -68,7 +68,7 @@ def test_any_ownership_conflict_stops_before_any_insert(table_index, conflict_ki
 
 
 def test_partial_plan_only_adds_missing_records_in_dependency_order() -> None:
-    session = fake_session([[SimpleNamespace(**DEMO_TABLES[0][2][0])], [], []])
+    session = fake_session([[SimpleNamespace(organization_id=1, **DEMO_TABLES[0][2][0])], [], []])
     counts = fill_demo_seed(session)
     assert counts == {"departments": 1, "employees": 2, "tasks": 3}
     added = [call.args[0] for call in session.add.call_args_list]
@@ -141,13 +141,11 @@ def test_cli_seed_passes_explicit_mode_and_releases_engine(monkeypatch, mode, ca
 
 
 @pytest.fixture
-def seed_connection():
+def seed_connection(test_database_settings):
     if os.environ.get("EAH_RUN_MYSQL_TESTS") != "1":
         pytest.skip("真实 MySQL 演示填充测试需显式启用")
-    settings = DatabaseSettings()
-    if not settings.name.endswith(("_dev", "_test")):
-        pytest.fail("演示测试只允许开发库或测试库")
-    engine = create_database_engine(settings)
+    settings = test_database_settings
+    engine = create_test_database_engine(settings)
     try:
         assert initialize_database(engine) == []
         with engine.connect() as connection:
@@ -173,13 +171,18 @@ def test_mysql_repeated_fill_is_idempotent(seed_connection) -> None:
 @pytest.mark.mysql
 def test_mysql_preserves_existing_task_business_values(seed_connection) -> None:
     with Session(bind=seed_connection, join_transaction_mode="create_savepoint") as session:
+        fill_demo_seed(session)  # 独立空测试库先建立同一事务内的完整父子演示记录。
         task = session.get(Task, 1)
         if task is None:
             values = dict(DEMO_TASKS[0])
             values.update(status="done", assignee_id=None, description="测试已有业务修改")
-            task = Task(**values)
+            task = Task(organization_id=1, department_id=1, **values)
             session.add(task)
             session.flush()
+        task.status = "done"
+        task.assignee_id = None
+        task.description = "测试已有业务修改"
+        session.flush()
         snapshot = (task.status, task.assignee_id, task.description, task.priority, task.due_date)
         fill_demo_seed(session)
         session.expire_all()
@@ -189,7 +192,7 @@ def test_mysql_preserves_existing_task_business_values(seed_connection) -> None:
 @pytest.mark.mysql
 def test_mysql_conflict_does_not_partially_fill_other_tables(seed_connection) -> None:
     with Session(bind=seed_connection, join_transaction_mode="create_savepoint") as session:
-        session.execute(insert(Department).values(id=-2147482999, name="[DEMO] 冲突回滚测试"))
+        session.execute(insert(Department).values(id=-2147482999, organization_id=1, name="[DEMO] 冲突回滚测试"))
         before = {model.__tablename__: session.scalar(select(func.count()).select_from(model)) for model, _, _ in DEMO_TABLES}
         with pytest.raises(DemoSeedConflictError):
             fill_demo_seed(session)

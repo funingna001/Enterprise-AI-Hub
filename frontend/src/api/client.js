@@ -17,6 +17,7 @@ export function isAbortError(error) {
 }
 
 const fieldLabels = {
+  name: '名称', department_id: '所属部门', username: '用户名', password: '密码', employee_id: '绑定员工',
   title: '标题', description: '描述', assignee_id: '负责人', status: '状态',
   priority: '优先级', due_date: '截止日期', offset: '分页位置', limit: '每页条数',
 }
@@ -64,6 +65,15 @@ function responseError(status, data) {
   return new ApiError(messages[status] || `请求失败（HTTP ${status}），请稍后重试。`, { status })
 }
 
+function failedResponse(status, data, mutation) {
+  const error = responseError(status, data)
+  if (mutation && status >= 500) {
+    error.uncertain = true
+    error.message += '。操作结果尚未确认，请刷新核实后再重试。'
+  }
+  return error
+}
+
 function cancelled() {
   return new DOMException('请求已取消', 'AbortError')
 }
@@ -72,13 +82,15 @@ export function createApiClient({
   baseURL = API_BASE_URL,
   fetchImpl = (...args) => globalThis.fetch(...args),
   timeoutMs: defaultTimeout = 10000,
+  session,
 } = {}) {
   const base = String(baseURL).trim().replace(/\/+$/, '')
 
-  return async function request(path, { method = 'GET', body, query, signal, timeoutMs = defaultTimeout } = {}) {
+  return async function request(path, { method = 'GET', body, query, signal, timeoutMs = defaultTimeout, login = false, binary = false } = {}) {
     if (signal?.aborted) throw cancelled()
     const verb = method.toUpperCase()
     const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(verb)
+    const context = session?.current()
     let url
     try {
       if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) throw new TypeError()
@@ -103,18 +115,25 @@ export function createApiClient({
     try {
       const headers = { Accept: 'application/json' }
       const options = { method: verb, headers, signal: controller.signal, cache: 'no-store' }
-      if (body !== undefined) {
+      if (session) options.credentials = 'include'
+      if (mutation && !login && context?.csrfToken) headers['X-CSRF-Token'] = context.csrfToken
+      if (body instanceof Blob) {
+        headers['Content-Type'] = 'application/octet-stream'
+        options.body = body
+      } else if (body !== undefined) {
         headers['Content-Type'] = 'application/json'
         options.body = JSON.stringify(body)
       }
       const response = await fetchImpl(url.toString(), options)
+      if (response.status === 401 && !login) session?.expired(context)
+      if (binary && response.ok) return await response.blob()
       const raw = response.status === 204 ? '' : await response.text()
       let data = null
       if (raw) {
         try {
           data = JSON.parse(raw)
         } catch {
-          if (!response.ok) throw responseError(response.status, null)
+          if (!response.ok) throw failedResponse(response.status, null, mutation)
           throw new ApiError(
             mutation
               ? '服务返回了无效 JSON，操作结果尚未确认，请刷新列表核实后再决定是否重试。'
@@ -123,7 +142,7 @@ export function createApiClient({
           )
         }
       }
-      if (!response.ok) throw responseError(response.status, data)
+      if (!response.ok) throw failedResponse(response.status, data, mutation)
       return data
     } catch (error) {
       if (controller.signal.aborted) {
@@ -149,7 +168,24 @@ export function createApiClient({
   }
 }
 
-export const request = createApiClient()
+let currentSession = null
+let handleExpired = () => {}
+
+export function updateApiSession(csrfToken) {
+  currentSession = csrfToken ? { csrfToken } : null
+}
+
+export function onSessionExpired(callback) {
+  handleExpired = callback
+  return () => { if (handleExpired === callback) handleExpired = () => {} }
+}
+
+export const request = createApiClient({
+  session: {
+    current: () => currentSession,
+    expired: (context) => { if (context && context === currentSession) handleExpired() },
+  },
+})
 
 export function invalidResponse(resource, uncertain = false) {
   return new ApiError(

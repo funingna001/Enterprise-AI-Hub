@@ -4,6 +4,8 @@ import { ElAlert, ElButton, ElTag } from 'element-plus'
 import { fetchHealth, HEALTH_URL } from '../api/health.js'
 import { isAbortError } from '../api/client.js'
 
+defineOptions({ inheritAttrs: false })
+
 const status = ref('idle')
 const health = ref(null)
 const errorMessage = ref('')

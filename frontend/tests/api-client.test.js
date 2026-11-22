@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ApiError, createApiClient, fetchAllPages, isAbortError } from '../src/api/client.js'
-import { createTask, listTasks, updateTaskStatus } from '../src/api/tasks.js'
-import { fetchAllDepartments, listDepartments } from '../src/api/departments.js'
-import { listEmployees } from '../src/api/employees.js'
+import { ApiError, createApiClient, fetchAllPages, isAbortError, onSessionExpired, request, updateApiSession } from '../src/api/client.js'
+import { createTask, getTaskStats, listTasks, updateTaskAssignee, updateTaskStatus } from '../src/api/tasks.js'
+import { createDepartment, deleteDepartment, fetchAllDepartments, getDepartment, listDepartments, updateDepartment } from '../src/api/departments.js'
+import { createEmployee, deleteEmployee, getEmployee, listEmployees, updateEmployee } from '../src/api/employees.js'
 import { fetchHealth } from '../src/api/health.js'
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
@@ -14,6 +14,49 @@ const task = {
   id: 42, title: '接口测试任务', description: null, assignee_id: null,
   status: 'todo', priority: 'medium', due_date: null, created_at: '2026-11-17T00:00:00Z',
 }
+
+test('cookie requests send CSRF only on writes and ignore a previous session’s late 401', async () => {
+  const originalFetch = globalThis.fetch
+  let finish
+  let expired = 0
+  const unbind = onSessionExpired(() => { expired += 1 })
+  try {
+    updateApiSession('first-session')
+    globalThis.fetch = async (url, options) => {
+      assert.equal(options.credentials, 'include')
+      assert.equal(options.headers['X-CSRF-Token'], undefined)
+      return new Promise((resolve) => { finish = resolve })
+    }
+    const stale = request('/tasks')
+    updateApiSession('current-session')
+    finish(json({ detail: '失效' }, 401))
+    await assert.rejects(stale, { status: 401 })
+    assert.equal(expired, 0)
+
+    globalThis.fetch = async (url, options) => {
+      assert.equal(options.headers['X-CSRF-Token'], 'current-session')
+      return json({ detail: '失效' }, 401)
+    }
+    await assert.rejects(request('/tasks/42/status', { method: 'PATCH', body: { status: 'done' } }), { status: 401 })
+    assert.equal(expired, 1)
+
+    globalThis.fetch = async (url, options) => {
+      assert.equal(options.headers['X-CSRF-Token'], undefined)
+      return json({ detail: '登录失败' }, 401)
+    }
+    await assert.rejects(request('/auth/login', { method: 'POST', login: true }), { status: 401 })
+    assert.equal(expired, 1)
+  } finally {
+    unbind()
+    updateApiSession(null)
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('server errors on writes require checking the result before retrying', async () => {
+  const client = createApiClient({ fetchImpl: async () => json({ detail: '数据库暂不可用' }, 503) })
+  await assert.rejects(client('/tasks', { method: 'POST', body: {} }), { status: 503, uncertain: true })
+})
 
 test('query encoding omits empty filters, retains offset zero, and preserves base path', async () => {
   let called
@@ -230,4 +273,135 @@ test('directory helpers accept actual rows and paginate all departments', async 
 test('health still requires the declared service identifier', async (context) => {
   context.mock.method(globalThis, 'fetch', async () => json({ status: 'ok', service: 'another-service' }))
   await assert.rejects(fetchHealth(), /健康接口响应不符合约定/)
+})
+
+test('statistics use only shared filters and accept real zero counts', async (context) => {
+  const counts = { total: 0, todo: 0, in_progress: 0, done: 0 }
+  let called
+  context.mock.method(globalThis, 'fetch', async (url, options) => {
+    called = { url: new URL(url), options }
+    return json(counts)
+  })
+  assert.deepEqual(await getTaskStats({ status: 'done', assignee_id: 7, offset: 20, limit: 1 }), counts)
+  assert.equal(called.url.pathname, '/tasks/stats')
+  assert.deepEqual(Object.fromEntries(called.url.searchParams), { status: 'done', assignee_id: '7' })
+  assert.equal(called.options.method, 'GET')
+  await getTaskStats({ status: '', assignee_id: null })
+  assert.equal(called.url.search, '')
+})
+
+test('invalid statistics are rejected rather than replaced with zero', async (context) => {
+  let response
+  context.mock.method(globalThis, 'fetch', async () => json(response))
+  for (const value of [
+    null, [], {}, { total: 2, todo: 1, in_progress: 0, done: 0 },
+    { total: 1, todo: -1, in_progress: 1, done: 1 },
+    { total: 1, todo: '1', in_progress: 0, done: 0 },
+    { total: 1, todo: 0.5, in_progress: 0.5, done: 0 },
+    { total: 0, todo: false, in_progress: 0, done: 0 },
+    { total: Number.MAX_SAFE_INTEGER + 1, todo: Number.MAX_SAFE_INTEGER + 1, in_progress: 0, done: 0 },
+  ]) {
+    response = value
+    await assert.rejects(getTaskStats(), (error) => error.code === 'INVALID_RESPONSE' && !error.uncertain)
+  }
+})
+
+test('statistics failures propagate so the view can show an error and retry', async (context) => {
+  let failing = true
+  const counts = { total: 27, todo: 21, in_progress: 5, done: 1 }
+  context.mock.method(globalThis, 'fetch', async () => failing
+    ? json({ detail: '数据库暂不可用' }, 503) : json(counts))
+  await assert.rejects(getTaskStats(), (error) => error.status === 503)
+  failing = false
+  assert.deepEqual(await getTaskStats(), counts)
+})
+
+test('organization detail, creation, partial updates and deletion follow the API contract', async (context) => {
+  const calls = []
+  const department = { id: 7, name: '研发部' }
+  const employee = { id: 8, name: '张三', department_id: 7 }
+  context.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ path: new URL(url).pathname, method: options.method, body: options.body && JSON.parse(options.body) })
+    if (options.method === 'DELETE') return new Response(null, { status: 204 })
+    return json(new URL(url).pathname.startsWith('/departments') ? department : employee, options.method === 'POST' ? 201 : 200)
+  })
+  assert.deepEqual(await getDepartment(7), department)
+  assert.deepEqual(await createDepartment({ name: '研发部' }), department)
+  assert.deepEqual(await updateDepartment(7, { name: '研发部' }), department)
+  assert.equal(await deleteDepartment(7), undefined)
+  assert.deepEqual(await getEmployee(8), employee)
+  assert.deepEqual(await createEmployee({ name: '张三', department_id: 7 }), employee)
+  assert.deepEqual(await updateEmployee(8, { department_id: 7 }), employee)
+  assert.equal(await deleteEmployee(8), undefined)
+  assert.deepEqual(calls, [
+    { path: '/departments/7', method: 'GET', body: undefined },
+    { path: '/departments', method: 'POST', body: { name: '研发部' } },
+    { path: '/departments/7', method: 'PATCH', body: { name: '研发部' } },
+    { path: '/departments/7', method: 'DELETE', body: undefined },
+    { path: '/employees/8', method: 'GET', body: undefined },
+    { path: '/employees', method: 'POST', body: { name: '张三', department_id: 7 } },
+    { path: '/employees/8', method: 'PATCH', body: { department_id: 7 } },
+    { path: '/employees/8', method: 'DELETE', body: undefined },
+  ])
+})
+
+test('organization responses reject malformed records and mark invalid writes uncertain', async (context) => {
+  context.mock.method(globalThis, 'fetch', async () => json({ id: 1 }))
+  for (const read of [() => getDepartment(1), () => getEmployee(1)]) {
+    await assert.rejects(read(), (error) => error.code === 'INVALID_RESPONSE' && !error.uncertain)
+  }
+  for (const write of [
+    () => createDepartment({ name: '部门' }), () => updateDepartment(1, { name: '部门' }),
+    () => createEmployee({ name: '员工', department_id: 1 }), () => updateEmployee(1, { name: '员工' }),
+    () => deleteDepartment(1), () => deleteEmployee(1),
+  ]) {
+    await assert.rejects(write(), (error) => error.code === 'INVALID_RESPONSE' && error.uncertain)
+  }
+})
+
+test('organization field errors use Chinese labels and preserve server business conflicts', async (context) => {
+  let response = json({ detail: [
+    { type: 'string_too_long', loc: ['body', 'name'], ctx: { max_length: 100 } },
+    { type: 'int_type', loc: ['body', 'department_id'] },
+  ] }, 422)
+  context.mock.method(globalThis, 'fetch', async () => response)
+  await assert.rejects(createEmployee({}), (error) => {
+    assert.equal(error.status, 422)
+    assert.match(error.fieldErrors.name, /名称.*100/)
+    assert.match(error.fieldErrors.department_id, /部门.*整数/)
+    return true
+  })
+  response = json({ detail: '部门仍有员工，不能删除' }, 409)
+  await assert.rejects(deleteDepartment(1), (error) => error.status === 409 && error.message.includes('仍有员工'))
+})
+
+test('organization deletion network failures are not retried and require result verification', async (context) => {
+  let calls = 0
+  context.mock.method(globalThis, 'fetch', async () => { calls += 1; throw new TypeError('Failed to fetch') })
+  await assert.rejects(deleteEmployee(8), (error) => error.code === 'NETWORK_ERROR' && error.uncertain)
+  assert.equal(calls, 1)
+})
+
+test('task assignment sends numeric or null IDs and validates mutation response', async (context) => {
+  const calls = []
+  context.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url: new URL(url), options })
+    return json({ ...task, assignee_id: JSON.parse(options.body).assignee_id })
+  })
+  assert.equal((await updateTaskAssignee(42, 7)).assignee_id, 7)
+  assert.equal((await updateTaskAssignee(42, null)).assignee_id, null)
+  assert.equal(calls[0].url.pathname, '/tasks/42/assignee')
+  assert.equal(calls[0].options.method, 'PATCH')
+  assert.deepEqual(JSON.parse(calls[1].options.body), { assignee_id: null })
+})
+
+test('unassigned filter is passed to both list and statistics', async (context) => {
+  const urls = []
+  context.mock.method(globalThis, 'fetch', async (url) => {
+    urls.push(new URL(url))
+    return json(urls.at(-1).pathname === '/tasks/stats' ? { total: 0, todo: 0, in_progress: 0, done: 0 } : [])
+  })
+  await listTasks({ unassigned: true, status: 'done' })
+  await getTaskStats({ unassigned: true, status: 'done' })
+  assert.ok(urls.every(url => url.searchParams.get('unassigned') === 'true' && url.searchParams.get('status') === 'done' && !url.searchParams.has('assignee_id')))
 })

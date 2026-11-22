@@ -38,7 +38,7 @@ def test_health_allows_development_origins(
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == origin
-    assert "access-control-allow-credentials" not in response.headers
+    assert response.headers["access-control-allow-credentials"] == "true"
 
 
 def test_unknown_origin_cannot_read_cross_origin_response(
@@ -65,8 +65,8 @@ def test_preflight_allows_get_from_development_origins(
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == origin
-    assert response.headers["access-control-allow-methods"] == "GET, POST, PATCH"
-    assert "access-control-allow-credentials" not in response.headers
+    assert response.headers["access-control-allow-methods"] == "GET, POST, PUT, PATCH, DELETE"
+    assert response.headers["access-control-allow-credentials"] == "true"
 
 
 def test_preflight_rejects_unknown_origin(client: TestClient) -> None:
@@ -87,12 +87,12 @@ def test_preflight_rejects_unconfigured_method(client: TestClient) -> None:
         "/health",
         headers={
             "Origin": DEVELOPMENT_ORIGINS[0],
-            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Method": "TRACE",
         },
     )
 
     assert response.status_code == 400
-    assert response.headers["access-control-allow-methods"] == "GET, POST, PATCH"
+    assert response.headers["access-control-allow-methods"] == "GET, POST, PUT, PATCH, DELETE"
 
 
 def test_environment_variable_replaces_default_origins(

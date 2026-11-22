@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -7,12 +8,14 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.core.config import DatabaseSettings
+from app.api.identity import resolve_actor
+from app.services.authorization import Actor
+from app.db.testing import create_test_database_engine
 from app.db.dependencies import get_session
 from app.db.initialize import initialize_database
-from app.db.session import create_database_engine
 from app.main import create_app
-from app.models import Department, Employee, Task
+from app.models import Department, Employee, Organization, Task, UserAccount
+from app.schemas.task import BEIJING_TIME
 
 
 pytestmark = [
@@ -22,14 +25,12 @@ pytestmark = [
 
 
 @pytest.fixture
-def api_mysql():
-    settings = DatabaseSettings()
-    if not settings.name.endswith(("_dev", "_test")):
-        pytest.fail("真实接口测试只允许 _dev 或 _test 开发测试库")
-    engine = create_database_engine(settings)
+def api_mysql(test_database_settings):
+    settings = test_database_settings
+    engine = create_test_database_engine(settings)
     title = "[接口测试回滚]" + uuid4().hex
     try:
-        assert initialize_database(engine) == [], "请先显式初始化三表"
+        assert initialize_database(engine) == [], "请先执行 scripts.migrate --target test upgrade --apply"
         with engine.connect() as connection:
             transaction = connection.begin()
             # 真实 commit 只释放保存点，测试结束后外层事务整体回滚。
@@ -39,13 +40,21 @@ def api_mysql():
 
             with Session(bind=connection, join_transaction_mode="create_savepoint") as session:
                 with session.begin():
-                    department = Department(name=title)
+                    organization = Organization(slug=uuid4().hex, name=title)
+                    session.add(organization)
+                    session.flush()
+                    owner = UserAccount(organization_id=organization.id, username=uuid4().hex,
+                                        role="org_admin", active=True, password_hash="unused-fixture")
+                    department = Department(name=title, organization_id=organization.id)
+                    session.add_all([owner, department])
                     employee = Employee(name=title, department=department)
                     session.add(employee)
                     session.flush()
                     employee_id = employee.id
                     department_id = department.id
+                    actor = Actor(owner.id, organization.id, "org_admin")
             app = create_app()
+            app.dependency_overrides[resolve_actor] = lambda: actor
             app.dependency_overrides[get_session] = override_session
             try:
                 with TestClient(app) as client:
@@ -63,16 +72,17 @@ def api_mysql():
 
 def test_mysql_create_and_read_task(api_mysql):
     client, title, employee_id, _ = api_mysql
+    due_date = (datetime.now(BEIJING_TIME).date() + timedelta(days=1)).isoformat()
     response = client.post("/tasks", json={
         "title": title, "description": "真实 MySQL 接口验证",
         "assignee_id": employee_id, "status": "in_progress", "priority": "high",
-        "due_date": "2026-11-20",
+        "due_date": due_date,
     })
     assert response.status_code == 201
     created = response.json()
     assert created["assignee_id"] == employee_id
     assert created["created_at"].endswith("Z")
-    assert created["due_date"] == "2026-11-20"
+    assert created["due_date"] == due_date
     assert client.get(response.headers["location"]).json() == created
     # 创建后通过分页列表读取同一条真实记录。
     offset = 0
@@ -134,12 +144,14 @@ def test_mysql_patch_status_and_repeated_request(api_mysql, status):
     client, title, employee_id, _ = api_mysql
     before = create_test_task(
         client, title, assignee_id=employee_id, priority="high", description="只修改状态",
-        due_date="2026-11-20",
+        status="done", due_date="2020-01-01",
     )
     path = f"/tasks/{before['id']}/status"
     response = client.patch(path, json={"status": status})
     assert response.status_code == 200
-    expected = {**before, "status": status}
+    updated_at = response.json()["updated_at"]
+    assert bool(updated_at) == (status != before["status"])
+    expected = {**before, "status": status, "updated_at": updated_at}
     assert response.json() == expected
     assert client.get(f"/tasks/{before['id']}").json() == expected
     repeated = client.patch(path, json={"status": status})
@@ -224,7 +236,104 @@ def test_mysql_update_rolls_back_after_real_flush(api_mysql, monkeypatch):
     assert response.status_code == 503
     assert "private" not in response.text
     assert client.get(f"/tasks/{before['id']}").json() == before
+    assert client.get(f"/tasks/{before['id']}/history").json() == []
     # 回滚后新的请求仍可正常提交更新。
     recovered = client.patch(f"/tasks/{before['id']}/status", json={"status": "in_progress"})
     assert recovered.status_code == 200
-    assert recovered.json() == {**before, "status": "in_progress"}
+    assert recovered.json()["updated_at"].endswith("Z")
+    assert recovered.json() == {**before, "status": "in_progress", "updated_at": recovered.json()["updated_at"]}
+
+
+def test_mysql_stats_filters_all_rows_and_unassigned_tasks(api_mysql):
+    client, title, employee_id, _ = api_mysql
+    baseline = client.get("/tasks/stats").json()
+    records = [
+        create_test_task(client, title, assignee_id=employee_id, status=status)
+        for status in ("todo", "in_progress", "done") for _ in range(8)
+    ]
+    create_test_task(client, title)  # 未分配任务也必须计入全局统计。
+    assigned = {"assignee_id": employee_id}
+    response = client.get("/tasks/stats", params=assigned)
+    assert response.status_code == 200
+    assert response.json() == {"total": 24, "todo": 8, "in_progress": 8, "done": 8}
+    page = client.get("/tasks", params={**assigned, "offset": 20, "limit": 1})
+    assert page.json() == [records[20]]
+    assert client.get("/tasks/stats", params={**assigned, "offset": 20, "limit": 1}).json() == response.json()
+    for status in ("todo", "in_progress", "done"):
+        filters = {**assigned, "status": status}
+        expected = {"total": 8, "todo": 0, "in_progress": 0, "done": 0, status: 8}
+        assert client.get("/tasks/stats", params=filters).json() == expected
+        assert len(client.get("/tasks", params=filters).json()) == expected["total"]
+    assert client.get("/tasks/stats", params={"assignee_id": 2147483647}).json() == {
+        "total": 0, "todo": 0, "in_progress": 0, "done": 0,
+    }
+    assert client.get("/tasks/stats").json() == {
+        "total": baseline["total"] + 25,
+        "todo": baseline["todo"] + 9,
+        "in_progress": baseline["in_progress"] + 8,
+        "done": baseline["done"] + 8,
+    }
+
+
+def test_mysql_create_update_refresh_statistics_flow(api_mysql):
+    client, title, employee_id, _ = api_mysql
+    filters = {"assignee_id": employee_id}
+    assert client.get("/tasks/stats", params=filters).json()["total"] == 0
+    created = create_test_task(client, title, assignee_id=employee_id)
+    for status in ("todo", "in_progress", "done"):
+        if status != "todo":
+            updated = client.patch(f"/tasks/{created['id']}/status", json={"status": status})
+            assert updated.status_code == 200
+        # 独立 GET 模拟刷新后重新读取，不能依赖 PATCH 返回值自行累计。
+        detail = client.get(f"/tasks/{created['id']}").json()
+        listing = client.get("/tasks", params=filters).json()
+        assert listing == [detail] and detail["status"] == status
+        assert client.get("/tasks/stats", params=filters).json() == {
+            "total": 1, "todo": 0, "in_progress": 0, "done": 0, status: 1,
+        }
+    assert client.patch(f"/tasks/{created['id']}/status", json={"status": "done"}).status_code == 200
+    assert client.get("/tasks/stats", params=filters).json()["total"] == 1
+    assert client.get("/tasks/stats", params={**filters, "status": "todo"}).json() == {
+        "total": 0, "todo": 0, "in_progress": 0, "done": 0,
+    }
+
+
+def test_mysql_deleted_assignee_reassignment_and_clear_flow(api_mysql):
+    client, title, first_id, department_id = api_mysql
+    second = client.post('/employees', json={'name': title, 'department_id': department_id}).json()
+    task = create_test_task(client, title, assignee_id=first_id, status='done', description='负责人修改不改变其他内容')
+    global_counts = client.get('/tasks/stats').json()
+    assert client.delete(f'/employees/{first_id}').status_code == 204
+    unassigned = client.get('/tasks', params={'unassigned': True, 'status': 'done'}).json()
+    assert any(row['id'] == task['id'] for row in unassigned)
+    before_counts = client.get('/tasks/stats', params={'unassigned': True, 'status': 'done'}).json()
+    response = client.patch(f"/tasks/{task['id']}/assignee", json={'assignee_id': second['id']})
+    assert response.status_code == 200
+    assert response.json()['updated_at'].endswith('Z')
+    assert response.json() == {**task, 'assignee_id': second['id'], 'updated_at': response.json()['updated_at']}
+    assert client.get(f"/tasks/{task['id']}").json() == response.json()
+    assert not any(row['id'] == task['id'] for row in client.get('/tasks?unassigned=true').json())
+    assert client.get('/tasks/stats', params={'assignee_id': second['id']}).json() == {'total': 1, 'todo': 0, 'in_progress': 0, 'done': 1}
+    assert client.patch(f"/tasks/{task['id']}/assignee", json={'assignee_id': second['id']}).json() == response.json()
+    assert client.patch(f"/tasks/{task['id']}/assignee", json={'assignee_id': None}).status_code == 200
+    assert client.get('/tasks/stats', params={'unassigned': True, 'status': 'done'}).json() == before_counts
+    assert client.get('/tasks/stats').json() == global_counts
+    assert client.patch(f"/tasks/{task['id']}/assignee", json={'assignee_id': first_id}).status_code == 422
+    assert client.get(f"/tasks/{task['id']}").json()['assignee_id'] is None
+
+
+def test_mysql_assignee_update_rolls_back_after_flush(api_mysql, monkeypatch):
+    client, title, employee_id, _ = api_mysql
+    task = create_test_task(client, title)
+    original = Session.refresh
+    observed = []
+    def fail(session, instance, *args, **kwargs):
+        if isinstance(instance, Task) and instance.id == task['id']:
+            observed.append(session.scalar(select(Task.assignee_id).where(Task.id == instance.id)))
+            raise OperationalError('private SQL', {}, RuntimeError('private'))
+        return original(session, instance, *args, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Session, 'refresh', fail)
+        assert client.patch(f"/tasks/{task['id']}/assignee", json={'assignee_id': employee_id}).status_code == 503
+    assert observed == [employee_id]
+    assert client.get(f"/tasks/{task['id']}").json() == task
