@@ -28,7 +28,8 @@ def test_mysql_ddl_has_constraints_defaults_and_no_cascade_delete() -> None:
     assert "FOREIGN KEY(organization_id, assignee_id)" in ddl
     assert "in_progress" in ddl
     assert "utf8mb4_bin" in ddl
-    assert Base.metadata.sorted_tables[0].name == "organizations"
+    table_names = [table.name for table in Base.metadata.sorted_tables]
+    assert table_names.index("organizations") < table_names.index("tasks")
     assert "ON DELETE RESTRICT" in str(
         CreateTable(Employee.__table__).compile(dialect=mysql.dialect())
     )

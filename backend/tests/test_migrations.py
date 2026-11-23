@@ -143,6 +143,17 @@ def test_unknown_database_revision_is_not_silently_stamped(monkeypatch):
         migrations.inspect_target(MagicMock(), migrations.migration_config())
 
 
+def test_container_schema_grants_match_only_the_target_database():
+    connection = MagicMock()
+    connection.engine.url.database = "eah_ci_test"
+    rows = connection.exec_driver_sql.return_value.scalars
+    rows.return_value = [r"GRANT ALL PRIVILEGES ON `eah\_ci\_test`.* TO 'runner'@'%'"]
+    migrations.check_table_grants(connection, {"tasks": {"CREATE", "ALTER"}})
+    connection.engine.url.database = "eahXciXtest"
+    with pytest.raises(MigrationSafetyError, match="tasks:CREATE"):
+        migrations.check_table_grants(connection, {"tasks": {"CREATE"}})
+
+
 @pytest.mark.parametrize("code,expected", [(1045, "TEST_DB_PASSWORD"), (1049, "TEST_DB_NAME"), (1143, "权限不足")])
 def test_cli_mysql_failures_are_actionable_and_hide_credentials(monkeypatch, capsys, code, expected):
     from scripts import migrate

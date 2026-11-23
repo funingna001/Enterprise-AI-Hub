@@ -74,19 +74,7 @@ def _require_active(task):
 def _update_task(session, actor, task_id, changes, *, permission, action, conflict):
     try:
         with mutation(session, actor, action, "task", task_id):
-            require(actor, permission)
-            task = _find(session, actor, task_id, lock=True)
-            _require_active(task)
-            if changes.get("assignee_id") is not None:
-                employee = _assignee(session, actor, changes["assignee_id"])
-                changes["department_id"] = employee.department_id
-            due_date = changes.get("due_date")
-            if due_date and due_date != task.due_date and task.status != "done" and due_date < beijing_today():
-                raise TaskInputError("待办或进行中任务的新截止日期不能早于今天（北京时间）")
-            apply_changes(session, actor, task, changes, source=action)
-            session.flush()
-            session.refresh(task)
-            result = TaskRead.model_validate(task)
+            result = update_in_transaction(session, actor, task_id, changes, permission, action)
         return result
     except IntegrityError as error:
         raise TaskConflictError(conflict) from error
@@ -173,14 +161,8 @@ def _creation_department(session, actor, payload):
 def create_task(session: Session, actor: Actor, payload: TaskCreate) -> TaskRead:
     try:
         with mutation(session, actor, "create", "task") as operation:
-            require(actor, "tasks:create")
-            department_id = _creation_department(session, actor, payload)
-            task = Task(organization_id=actor.organization_id, department_id=department_id,
-                        **payload.model_dump(exclude={"department_id"}))
-            session.add(task)
-            session.flush()
-            result = TaskRead.model_validate(task)
-            operation.resource_id = task.id
+            result = create_in_transaction(session, actor, payload)
+            operation.resource_id = result.id
         return result
     except IntegrityError as error:
         raise TaskConflictError("任务创建发生数据冲突，请重新核对部门或负责人后重试") from error
@@ -192,3 +174,29 @@ def delete_task(session: Session, actor: Actor, task_id: int) -> None:
         task = _find(session, actor, task_id, lock=True)
         session.delete(task)
         session.flush()
+
+
+def update_in_transaction(session, actor, task_id, changes, permission, action):
+    require(actor, permission)
+    task = _find(session, actor, task_id, lock=True)
+    _require_active(task)
+    if changes.get("assignee_id") is not None:
+        employee = _assignee(session, actor, changes["assignee_id"])
+        changes["department_id"] = employee.department_id
+    due_date = changes.get("due_date")
+    if due_date and due_date != task.due_date and task.status != "done" and due_date < beijing_today():
+        raise TaskInputError("待办或进行中任务的新截止日期不能早于今天（北京时间）")
+    apply_changes(session, actor, task, changes, source=action)
+    session.flush()
+    session.refresh(task)
+    return TaskRead.model_validate(task)
+
+
+def create_in_transaction(session, actor, payload):
+    require(actor, "tasks:create")
+    department_id = _creation_department(session, actor, payload)
+    task = Task(organization_id=actor.organization_id, department_id=department_id,
+                **payload.model_dump(exclude={"department_id"}))
+    session.add(task)
+    session.flush()
+    return TaskRead.model_validate(task)

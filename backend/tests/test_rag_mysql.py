@@ -12,6 +12,7 @@ from app.models import RagRequest
 from app.services import rag
 from app.services.document_index import ModelTimeout, MysqlIndex, ProcessingError
 from app.services.document_worker import process_one
+from scripts.operations import database_report
 from test_documents_mysql import TestVectors
 from test_identity_mysql import database, login
 
@@ -22,6 +23,7 @@ def test_rag_lifecycle(database, monkeypatch):
     app, factory, accounts, tasks, _, _ = database
     task = tasks["mine"].id
     provider = TestVectors()
+    provider.last_tokens = 13
     provider.embed = Mock(wraps=provider.embed)
     monkeypatch.setattr(rag, "HttpEmbeddings", lambda settings: provider)
     app.state.settings.rag_chat_model = ""
@@ -35,6 +37,9 @@ def test_rag_lifecycle(database, monkeypatch):
                 yield session
 
     with TestClient(app) as owner, TestClient(app) as member, TestClient(app) as external:
+        assert owner.get("/ready").json() == {"status": "ready"}
+        with factory() as session:
+            before = database_report(session)["rag_usage"]
         login(owner, accounts["lead"])
         login(member, accounts["employee"])
         login(external, accounts["other"])
@@ -71,6 +76,9 @@ def test_rag_lifecycle(database, monkeypatch):
             operations.drop_table.assert_not_called()
             receipt = session.scalar(select(RagRequest).where(RagRequest.request_id == payload["request_id"]))
             assert receipt.usage["retrieved_chunks"] == 1 and receipt.elapsed_ms >= 0
+            def embedding_total(rows):
+                return sum((row["embedding_tokens"] or 0) for row in rows)
+            assert embedding_total(database_report(session)["rag_usage"]) == embedding_total(before) + 13
 
         for error, status in [(ModelTimeout("模拟超时"), 504), (ProcessingError("模拟失败"), 503)]:
             provider.embed.side_effect = error

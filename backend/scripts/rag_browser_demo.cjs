@@ -1,15 +1,20 @@
-const { chromium } = require('playwright')
+const { createRequire } = require('node:module')
+const frontendRequire = createRequire(require.resolve('../../frontend/package.json'))
+const { chromium } = frontendRequire('playwright')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 
 async function main() {
   const accounts = JSON.parse(fs.readFileSync(0, 'utf8'))
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const origin = 'http://127.0.0.1:8000'
+  const browser = await chromium.launch({ channel: process.argv[2] || 'chrome', headless: true })
   try {
     async function login(credentials) {
       const page = await browser.newPage()
+      await page.route('**/*', route => new URL(route.request().url()).origin === origin
+        ? route.continue() : route.abort())
       page.setDefaultTimeout(15000)
-      await page.goto('http://127.0.0.1:8000/')
+      await page.goto(origin)
       await page.getByLabel('用户名', {exact: true}).fill(credentials.username)
       await page.getByLabel('密码', {exact: true}).fill(credentials.password)
       await page.getByRole('button', {name:'登录', exact:true}).click()
@@ -22,6 +27,12 @@ async function main() {
       return page.locator('.answer').innerText()
     }
     const page = await login(accounts[0])
+    await page.getByRole('button', {name:'任务助手', exact:true}).click()
+    await page.getByLabel('问题', {exact:true}).fill('统计我有权限查看的部门任务进度')
+    await page.getByRole('button', {name:'执行', exact:true}).click()
+    await page.getByRole('heading', {name:'统计可见任务进度 · 已完成', exact:true}).waitFor()
+    await page.getByText(/共 \d+ 项，待办/).waitFor()
+    await page.getByRole('button', {name:'知识文档', exact:true}).click()
     const name = '差旅制度.md'
     const question = '差旅报销申请必须在返程后多久提交？'
     const body = '# 报销\n差旅报销申请必须在返程后十个工作日内提交。'
@@ -49,6 +60,37 @@ async function main() {
     await page.getByRole('button', {name:'解除关联', exact:true}).waitFor()
     assert.match(await ask(page, question), /十个工作日/)
     console.log('PASS task association and scoped answer')
+    const tasksResponse = await page.request.get(origin + '/tasks')
+    const linkedTask = (await tasksResponse.json()).find(task => task.title === '差旅验收任务')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', {name:'任务助手', exact:true}).click()
+    await page.getByLabel('问题', {exact:true}).fill(question)
+    await page.getByLabel('任务编号（查询关联文档时填写）', {exact:true}).fill(String(linkedTask.id))
+    await page.getByRole('button', {name:'执行', exact:true}).click()
+    await page.getByRole('heading', {name:'检索关联文档 · 已完成', exact:true}).waitFor()
+    await page.getByText(/十个工作日/).first().waitFor()
+    console.log('PASS agent task detail and linked knowledge excerpt')
+    const beforeStats = await (await page.request.get(origin + '/tasks/stats')).json()
+    const title = '阶段八浏览器验收任务'
+    await page.getByLabel('任务标题', {exact:true}).fill(title)
+    await page.getByRole('button', {name:'生成提议', exact:true}).click()
+    await page.getByRole('heading', {name:/提议 #\d+ · 待确认/}).waitFor()
+    const execution = page.waitForResponse(res => res.url().endsWith('/execute'))
+    await page.getByRole('button', {name:'确认执行', exact:true}).click()
+    const receipt = await (await execution).json()
+    await page.getByText('当前可见任务共 ' + (beforeStats.total + 1) + ' 项', {exact:false}).waitFor()
+    const currentUser = await (await page.request.get(origin + '/auth/me')).json()
+    const replay = await page.request.post(origin + '/agent/proposals/' + receipt.id + '/execute', {
+      headers: {'X-CSRF-Token': currentUser.csrf_token}, data: {digest: receipt.digest},
+    })
+    assert.equal((await replay.json()).result_id, receipt.result_id)
+    const matching = await (await page.request.get(origin + '/tasks', {params:{keyword:title}})).json()
+    assert.equal(matching.length, 1)
+    assert.equal((await (await page.request.get(origin + '/tasks/stats')).json()).total, beforeStats.total + 1)
+    await page.reload()
+    await page.getByRole('button', {name:'任务助手', exact:true}).click()
+    await page.getByRole('heading', {name:'提议 #' + receipt.id + ' · 已执行'}).waitFor()
+    console.log('PASS confirmed task creation, replay, refreshed task and statistics')
     const other = await login(accounts[1])
     assert.match(await ask(other, question), /没有足够依据/)
     const inaccessible = await other.request.get(`http://127.0.0.1:8000/documents/${doc.id}/versions/1/chunks/1`)

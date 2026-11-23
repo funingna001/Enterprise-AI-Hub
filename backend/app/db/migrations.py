@@ -13,6 +13,8 @@ from app.db.initialize import SchemaMismatchError, plan_initialization
 from app.db.base import Base
 from app.db.knowledge_v4 import TABLES as KNOWLEDGE_TABLES
 from app.db.rag_v5 import TABLES as RAG_TABLES
+from app.db.agent_v6 import TABLES as AGENT_TABLES
+from app.db.proposals_v7 import TABLES as PROPOSAL_TABLES
 
 BACKEND = Path(__file__).resolve().parents[2]
 
@@ -23,6 +25,8 @@ class MigrationSafetyError(ValueError):
 
 def check_table_grants(connection, requirements):
     schema = connection.engine.url.database.upper()
+    # MySQL's official container escapes literal underscores in database-level grants.
+    schema_grants = {"*.*", schema + ".*", schema.replace("_", r"\_") + ".*"}
     rows = connection.exec_driver_sql("SHOW GRANTS FOR CURRENT_USER()").scalars()
     grants = []
     for row in rows:
@@ -33,7 +37,7 @@ def check_table_grants(connection, requirements):
     missing = []
     for table, privileges in requirements.items():
         granted = {privilege for scope, values in grants
-                   if scope in {"*.*", f"{schema}.*", f"{schema}.{table.upper()}"}
+                   if scope in schema_grants or scope == f"{schema}.{table.upper()}"
                    for privilege in values}
         if "ALL PRIVILEGES" not in granted:
             missing.extend(f"{table}:{value}" for value in sorted(set(privileges) - granted))
@@ -67,13 +71,17 @@ def inspect_target(connection, cfg):
         missing = plan_initialization(connection, metadata=baseline_metadata())
     elif heads == ("0002_identity",):
         missing = plan_initialization(connection, metadata=Base.metadata,
-                                      omit_tables=("task_comments", "task_history", *KNOWLEDGE_TABLES, *RAG_TABLES),
+                                      omit_tables=("task_comments", "task_history", *KNOWLEDGE_TABLES, *RAG_TABLES, *AGENT_TABLES, *PROPOSAL_TABLES),
                                       omit_columns={"tasks": ("updated_at", "archived_at")})
     elif heads == ("0003_task_collaboration",):
-        missing = plan_initialization(connection, metadata=Base.metadata, omit_tables=(*KNOWLEDGE_TABLES, *RAG_TABLES))
+        missing = plan_initialization(connection, metadata=Base.metadata, omit_tables=(*KNOWLEDGE_TABLES, *RAG_TABLES, *AGENT_TABLES, *PROPOSAL_TABLES))
     elif heads == ("0004_knowledge_documents",):
-        missing = plan_initialization(connection, metadata=Base.metadata, omit_tables=RAG_TABLES)
-    elif heads == ("0005_rag",) or heads == (script.get_current_head(),):
+        missing = plan_initialization(connection, metadata=Base.metadata, omit_tables=(*RAG_TABLES, *AGENT_TABLES, *PROPOSAL_TABLES))
+    elif heads == ("0005_rag",):
+        missing = plan_initialization(connection, metadata=Base.metadata, omit_tables=(*AGENT_TABLES, *PROPOSAL_TABLES))
+    elif heads == ("0006_agent_runs",):
+        missing = plan_initialization(connection, metadata=Base.metadata, omit_tables=PROPOSAL_TABLES)
+    elif heads == (script.get_current_head(),):
         missing = plan_initialization(connection, metadata=Base.metadata)
     else:
         # 中间版本可能尚不具有当前 ORM 字段，不能据此阻止合法的后续 upgrade。

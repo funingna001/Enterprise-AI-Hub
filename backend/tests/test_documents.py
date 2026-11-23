@@ -33,3 +33,11 @@ def test_source_and_limits():
         split_document(b"\n ", "empty.txt")
     with pytest.raises(ProcessingError):
         validate_vectors([[float("nan")]], 1, 1)
+
+
+def test_experimental_chunk_size_preserves_original_line_numbers():
+    pieces = split_document(b"abcde\nfgh", "sample.txt", max_chars=3)
+    assert [(p["body"], p["line_start"], p["line_end"]) for p in pieces] == [
+        ("abc", 1, 1), ("de", 1, 1), ("fgh", 2, 2)]
+    with pytest.raises(ValueError):
+        split_document(b"x", "sample.txt", max_chars=0)

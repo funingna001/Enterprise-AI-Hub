@@ -12,8 +12,11 @@ from app.api.health import router as health_router
 from app.api.identity import protected as protected_identity_router, router as identity_router
 from app.api.tasks import router as tasks_router
 from app.api.rag import router as rag_router
+from app.api.agent_proposals import router as proposal_router
+from app.api.agent import router as agent_router
 from app.api.documents import router as documents_router
 from app.core.config import Settings
+from app.core.observability import RequestLogMiddleware, error_location
 from app.db.dependencies import DatabaseResources
 from app.services.exceptions import (
     AccountConflictError, AccountNotFoundError, AuthenticationError, EmployeeReferenceError, PermissionDeniedError,
@@ -35,7 +38,8 @@ def create_app() -> FastAPI:
         finally:
             database.dispose()
 
-    application = FastAPI(title=settings.app_name, version="0.6.0", lifespan=lifespan)
+    application = FastAPI(title=settings.app_name, version="0.9.0", lifespan=lifespan,
+                          description="API 响应头 X-Request-ID 可用于关联服务日志。")
     application.state.database = database
     application.state.settings = settings
     application.add_middleware(
@@ -43,6 +47,7 @@ def create_app() -> FastAPI:
         allow_origins=[origin for origin in settings.cors_origins if origin != "*"],
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "X-CSRF-Token"],
+        expose_headers=["X-Request-ID"],
         allow_credentials=True,
     )
     application.include_router(health_router)
@@ -53,13 +58,10 @@ def create_app() -> FastAPI:
     application.include_router(tasks_router)
     application.include_router(documents_router)
     application.include_router(rag_router)
+    application.include_router(agent_router)
+    application.include_router(proposal_router)
 
-    @application.middleware("http")
-    async def prevent_private_response_caching(request: Request, call_next):
-        response = await call_next(request)
-        if request.url.path.split("/")[1] in {"auth", "accounts", "audit-logs", "departments", "employees", "tasks", "documents", "rag"}:
-            response.headers["Cache-Control"] = "no-store"
-        return response
+    application.add_middleware(RequestLogMiddleware)
 
     codes = {
         AuthenticationError: 401, PermissionDeniedError: 403,
@@ -92,6 +94,7 @@ def create_app() -> FastAPI:
 
     @application.exception_handler(SQLAlchemyError)
     async def database_error(request: Request, error: SQLAlchemyError):
+        request.state.error_trace = error_location(error)
         # 驱动原文可能包含 SQL、连接信息及输入，不直接返回给客户端。
         unavailable = isinstance(error, (OperationalError, TimeoutError, DisconnectionError))
         return JSONResponse(
@@ -99,6 +102,19 @@ def create_app() -> FastAPI:
             content={"detail": "数据库暂不可用" if unavailable else "数据库操作失败"},
         )
 
+    build_openapi = application.openapi
+
+    def openapi():
+        schema = build_openapi()
+        for path in schema["paths"].values():
+            for operation in path.values():
+                for response in operation.get("responses", {}).values():
+                    response.setdefault("headers", {})["X-Request-ID"] = {
+                        "description": "本次 HTTP 请求的日志编号", "schema": {"type": "string"}
+                    }
+        return schema
+
+    application.openapi = openapi
     return application
 
 

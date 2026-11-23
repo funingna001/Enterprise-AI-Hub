@@ -1,8 +1,8 @@
 """仅用于测试库升级/回退演练，不属于生产迁移版本。"""
 from alembic import op
 
-revision = "0006_probe_index"
-down_revision = "0005_rag"
+revision = "0008_probe_index"
+down_revision = "0007_agent_proposals"
 branch_labels = None
 depends_on = None
 

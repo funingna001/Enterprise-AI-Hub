@@ -6,9 +6,28 @@
 
 ## 当前进度
 
+阶段九增加自动回归、Compose 部署配置、API 请求追踪、备份恢复演练及固定数据实验。数据库结构继续使用 `0007_agent_proposals`。从 [架构、数据模型与接口](docs/architecture.md)、[部署与恢复](docs/deployment.md)、[演示流程](docs/demo.md) 和 [实验报告](docs/experiments.md) 可直接进入相应交付材料。本机验收记录与环境限制见 [阶段九笔记](LEARNING_NOTES.md#stage-9)。
+
 前六天和后续阶段一至六的开发流程、验收记录及学习问答见[开发记录与学习问答](LEARNING_NOTES.md)。阶段六已提供权限限定的知识检索、摘录回答、可定位引用和任务知识关联，并在独立测试库完成本机模型评测及 Chrome 验收。
 
-当前提供组织内任务、目录、账号与操作审计 API，以及 MySQL 检查、迁移和演示数据工具。Day 2 的固定演示业务记录包含 2 个部门、2 名员工和 3 个任务。登录账号需独立创建。RAG 默认使用摘录式回答，可配置生成模型选取原文依据。Agent 留待后续阶段。`GET /health` 仅表示应用可以响应 HTTP 请求，不表示 MySQL、模型服务或其他依赖健康。`APP_ENV=production` 会启用 HTTPS 专用会话 Cookie。
+阶段九从仓库根目录分别运行以下 PowerShell 命令。真实 MySQL 回归需要已迁移的独立测试库。浏览器命令需要先构建前端并安装 Chrome。容器启动与恢复演练的前置配置见[部署手册](docs/deployment.md)。
+
+```powershell
+& '.\backend\.venv\Scripts\python.exe' -X utf8 -m pytest backend/tests -m 'not mysql' -q
+$env:EAH_RUN_MYSQL_TESTS = '1'
+try {
+    & '.\backend\.venv\Scripts\python.exe' -X utf8 -m pytest backend/tests -m mysql -q
+} finally { Remove-Item Env:EAH_RUN_MYSQL_TESTS }
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
+Push-Location backend
+try {
+    & '.\.venv\Scripts\python.exe' -X utf8 -m scripts.rag_browser_demo
+} finally { Pop-Location }
+```
+
+当前提供组织内任务、目录、账号与操作审计 API，以及 MySQL 检查、迁移和演示数据工具。Day 2 的固定演示业务记录包含 2 个部门、2 名员工和 3 个任务。登录账号需独立创建。RAG 默认使用摘录式回答，可配置生成模型选取原文依据。阶段八任务助手支持确认后创建任务、调整负责人和修改状态。阶段七提供只读查询，支持待办查询、可见任务统计及任务关联资料摘录。`GET /health` 仅表示应用可以响应 HTTP 请求，不表示 MySQL、模型服务或其他依赖健康。`APP_ENV=production` 会启用 HTTPS 专用会话 Cookie。
 
 ## 技术与边界
 
@@ -24,7 +43,7 @@
 
 ## 当前目录
 
-以下列出截至阶段六的主要目录和入口。阅读知识文档流程时，可以从前端页面一路跟到后台索引任务。
+以下列出截至阶段九的主要目录和入口。
 
 ```text
 Enterprise AI Hub/
@@ -33,15 +52,41 @@ Enterprise AI Hub/
 ├── .env.example                   # 后端配置示例
 ├── .gitattributes
 ├── .gitignore
+├── .github/
+│   ├── actions/test-mysql/action.yml  # 临时 MySQL 与迁移
+│   └── workflows/
+│       ├── ci.yml                 # 普通、数据库、浏览器和容器回归
+│       └── model-quality.yml      # 手动运行真实模型实验
+├── compose.yaml                   # web、API、worker 与 MySQL
+├── deploy/
+│   ├── .env.example               # Compose 变量示例
+│   └── backend.env.example        # 后端模型配置示例
+├── docs/
+│   ├── architecture.md            # 架构、模型、接口与诊断
+│   ├── deployment.md              # 安装、升级与恢复
+│   ├── demo.md                    # 自动和人工演示
+│   ├── experiments.md             # 固定集、方法和实测结果
+│   └── results/stage-nine.json    # 配置、逐例响应及统计
 ├── backend/
+│   ├── Dockerfile
+│   ├── .dockerignore
 │   ├── app/
 │   │   ├── main.py                # FastAPI 应用入口
 │   │   ├── api/                   # 健康、组织、任务、身份与文档接口
+│   │   │   ├── health.py          # 存活与数据库就绪检查
+│   │   │   ├── agent_proposals.py # 提议、确认与执行接口
+│   │   │   ├── agent.py           # 执行提交、状态读取与取消
 │   │   │   ├── documents.py       # 上传、版本与访问范围等文档操作
 │   │   │   └── rag.py             # 提问、定位来源与任务文档关联
 │   │   ├── schemas/               # 接口请求与响应结构
+│   │   │   ├── health.py          # 存活和就绪响应
+│   │   │   ├── agent_proposal.py  # 三类意图和提议契约
+│   │   │   ├── agent.py           # 助手参数与执行响应契约
 │   │   │   └── rag.py             # 问题、回答与引用字段
 │   │   ├── services/
+│   │   │   ├── agent.py           # 有界计划、执行与状态管理
+│   │   │   ├── agent_proposals.py # 预览、执行校验和事务
+│   │   │   ├── agent_tools.py     # 受控业务工具
 │   │   │   ├── task_history.py    # 任务变更历史
 │   │   │   ├── authorization.py   # 权限检查
 │   │   │   ├── documents.py       # 文档与版本管理
@@ -52,14 +97,27 @@ Enterprise AI Hub/
 │   │   │   ├── rag_chat.py        # 模型原文引用校验
 │   │   │   └── task_documents.py  # 任务知识关联
 │   │   ├── models/                # 组织业务、文档、关联和问答请求的 ORM 模型
+│   │   │   ├── proposal.py        # 提议与事件模型
+│   │   │   ├── agent.py           # 执行与步骤记录
 │   │   │   └── rag.py             # 任务文档关联与问答请求记录
 │   │   ├── core/                  # 配置与安全相关函数
+│   │   │   └── observability.py   # 请求编号、脱敏日志及错误位置
 │   │   └── db/                    # 数据库会话、结构检查、迁移与演示数据
+│   │       ├── proposals_v7.py    # 阶段八新增表定义
+│   │       ├── agent_v6.py        # 阶段七新增表定义
 │   │       └── rag_v5.py          # 阶段六新增表的结构定义
 │   ├── alembic.ini
-│   ├── migrations/versions/       # 0001 业务表至 0005 知识问答
+│   ├── migrations/versions/       # 0001 业务表至 0007 助手提议
+│   │   ├── 0007_agent_proposals.py # 提议表迁移与保护回退
+│   │   ├── 0006_agent_runs.py     # 阶段七升级与受保护回退
 │   │   └── 0005_rag.py            # 创建阶段六表及受保护的回退
 │   ├── scripts/
+│   │   ├── operations.py          # HTTP 日志与数据库统计
+│   │   ├── mysql_archive.py       # 备份清单与受保护恢复
+│   │   ├── restore_drill.py       # 两个临时实例恢复演练
+│   │   ├── evaluate_suite.py      # 分因素运行实验
+│   │   ├── evaluate_agent.py      # 固定 Agent 操作场景
+│   │   ├── stage9_cases.json      # 固定文档与问题集
 │   │   ├── accounts.py            # 账号管理命令
 │   │   ├── db.py                  # 数据库检查与演示数据命令
 │   │   ├── migrate.py             # 数据库迁移入口
@@ -70,32 +128,44 @@ Enterprise AI Hub/
 │   │   ├── rag_browser_demo.cjs   # Playwright 页面操作
 │   │   └── query_examples.py
 │   ├── tests/                     # 后端业务、迁移及独立 MySQL 测试
+│   │   ├── test_operations.py     # 就绪、请求追踪及日志汇总
+│   │   ├── test_mysql_archive.py  # 备份恢复保护
+│   │   ├── test_agent.py          # 参数与工具边界
+│   │   ├── test_proposals_mysql.py # 提议权限、重放与回滚
+│   │   ├── test_agent_mysql.py    # 真实库执行、隔离、失败与取消
 │   │   ├── test_rag.py            # 检索、引用与模型服务契约
 │   │   └── test_rag_mysql.py      # 真实数据库中的问答与权限校验
 │   ├── pytest.ini
 │   ├── requirements.txt
 │   └── requirements-dev.txt
 └── frontend/
+    ├── Dockerfile
+    ├── .dockerignore
+    ├── nginx.conf                 # 同源 API 代理
     ├── .env.example
     ├── index.html
     ├── package.json
     ├── package-lock.json
     ├── vite.config.js
     ├── tests/                     # API 客户端、任务协作、到期日与知识文档测试
+    │   ├── agent.test.js          # 执行请求编号与取消接口
     │   └── rag.test.js            # 问答、来源及任务关联请求
     └── src/
         ├── main.js
         ├── App.vue                # 导航与页面容器
         ├── style.css
         ├── api/                   # 统一请求及各资源 API
+        │   ├── agent.js           # 助手统一 API
         │   ├── documents.js       # 页面调用文档接口的入口
         │   └── rag.js             # 问答、来源及关联接口
         ├── constants/tasks.js
         ├── components/            # 表单、任务详情与知识问答组件
+        │   ├── TaskProposal.vue       # 预览、决定与结果核对
         │   ├── KnowledgeQuestion.vue  # 提问、展示回答和打开来源
         │   ├── TaskDetailDrawer.vue   # 任务详情抽屉
         │   └── TaskKnowledge.vue      # 关联文档与任务内问答
         └── views/                 # 登录、账号、审计、任务、部门、员工和服务状态等页面
+            ├── AgentView.vue     # 查询与写操作提议页面
             └── DocumentsView.vue  # 知识文档页面
 ```
 
@@ -176,7 +246,7 @@ if (-not (Test-Path -LiteralPath '.\.env')) {
 在项目根目录执行：
 
 ```powershell
-& '.\backend\.venv\Scripts\python.exe' -m uvicorn app.main:app --app-dir backend --reload --reload-dir backend/app --host 127.0.0.1 --port 8000
+& '.\backend\.venv\Scripts\python.exe' -m uvicorn app.main:app --app-dir backend --reload --reload-dir backend/app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 保持这个 PowerShell 窗口打开，按 `Ctrl+C` 停止服务。`--reload` 用于开发时在 Python 源码变化后重启应用。
@@ -242,7 +312,7 @@ git check-attr text eol -- README.md backend/app/main.py frontend/src/App.vue
 
 ## 阶段六运行与配置
 
-当前测试库版本为 `0005_rag`。开发库迁移需要另外确认目标和授权。启动 API 前，对实际使用的库先执行只读 status；上传处理和提问必须使用同一个数据库和 Embedding 模型。
+阶段六引入 `0005_rag`，阶段九验收使用 `0007_agent_proposals`。开发库迁移需要另外确认目标和授权。启动 API 前，对实际使用的库先执行只读 status。上传处理和提问必须使用同一个数据库和 Embedding 模型。
 
 默认检索在 MySQL 中先筛选当前账号可访问的生效版本，再逐批读取向量并计算余弦相似度。首版适用于小规模知识库，计算量随可见片段数增长。问题最多 1000 字符，`RAG_TOP_K=5`、`RAG_CONTEXT_CHARS=4000`、`RAG_MIN_SCORE=0.55` 控制候选数量、总上下文字符数和最低相似度。摘录回答还要求问题词与原句有足够重合，同义改写和多段综合能力需要继续用业务评测集核对。
 
@@ -274,7 +344,7 @@ Pop-Location
 ```powershell
 # 窗口一
 Push-Location backend
-& '.\.venv\Scripts\python.exe' -X utf8 -c "import uvicorn; from app.main import app; from app.db.testing import create_test_database_engine; from app.db.session import create_session_factory; db=app.state.database; db.engine=create_test_database_engine(); db.factory=create_session_factory(db.engine); uvicorn.run(app,host='127.0.0.1',port=8000)"
+& '.\.venv\Scripts\python.exe' -X utf8 -c "import uvicorn; from app.main import app; from app.db.testing import create_test_database_engine; from app.db.session import create_session_factory; db=app.state.database; db.engine=create_test_database_engine(); db.factory=create_session_factory(db.engine); uvicorn.run(app,host='127.0.0.1',port=8000,access_log=False)"
 Pop-Location
 
 # 窗口二
@@ -288,19 +358,48 @@ npm.cmd --prefix frontend run dev
 
 打开前端后，在知识文档页上传制度，处理完成后提问并打开来源。任务详情可关联当前可见文档，再查询关联知识。文档范围收紧、生效版本切换、解除关联或删除后，后续提问会重新筛选；旧答案打开来源也会重新校验。浏览器已经展示的文本会一直保留到刷新或下一次提问。
 
-可选的自动浏览器演示使用已构建前端、Google Chrome 与 Node 的 `playwright` 包，独占 `127.0.0.1:8000`，在同一进程内运行 API 和文档 worker，退出后回滚专用数据。本机已安装的 Playwright 位置如下，换电脑时将 `NODE_PATH` 指向实际安装目录。
+浏览器回归使用前端锁文件中的 Playwright。浏览器选择、模型开关和完整命令见[演示流程](docs/demo.md)。
+
+## 阶段七运行
+
+阶段七采用后端固定计划，最多三步、三次工具调用、90 秒执行期限。工具包含任务查询（待办列表或任务详情）、任务统计和知识检索。知识检索沿用 Embedding，固定使用摘录回答，最多五个片段和四千字符。任务编号使用页面单独字段。首版按受支持意图匹配问题，复杂自然语言计划仍待扩展。
+
+API 进程通过 BackgroundTasks 执行，页面每秒读取进度。取消立即记录状态，在途模型请求返回后丢弃结果。进程中断的执行在后续读取时按期限标为超时，可使用新编号重试。当前结果读取会按最新权限和业务数据重建任务列表、统计及引用。
+
+新增 POST /agent/runs、GET /agent/runs/{id}、POST /agent/runs/{id}/cancel。运行前数据库需升级至 0006_agent_runs。开发库目前为 0002_identity，升级需明确目标和授权。独立测试库升级命令如下。
 
 ```powershell
+Push-Location backend
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.migrate --target test plan
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.migrate --target test upgrade --apply
+$env:EAH_RUN_MYSQL_TESTS = '1'
+& '.\.venv\Scripts\python.exe' -X utf8 -m pytest tests -q
+Remove-Item Env:EAH_RUN_MYSQL_TESTS
+Pop-Location
+npm.cmd --prefix frontend test
 npm.cmd --prefix frontend run build
-$env:NODE_PATH = "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules"
-try {
-    Push-Location backend
-    try {
-        & '.\.venv\Scripts\python.exe' -X utf8 -m scripts.rag_browser_demo
-    } finally {
-        Pop-Location
-    }
-} finally {
-    Remove-Item Env:NODE_PATH -ErrorAction SilentlyContinue
-}
+```
+
+启动沿用上文明确连接测试库的 API、worker 和前端命令。助手运行于 API 进程，文档索引仍由 worker 完成。浏览器演示沿用 scripts.rag_browser_demo，新增助手任务统计检查。正式迁移新增 agent_runs 和 agent_steps，旧表无需回填。有执行记录时拒绝回退，空表回退目标为 0005_rag，需两张表 DROP 权限，重新升级需要 CREATE 与 agent_runs REFERENCES 权限。
+
+## 阶段八运行
+
+独立测试库使用 0007_agent_proposals。按上文阶段六 Windows 三窗口命令启动绑定 TEST_DB_* 的 API、文档 worker 和前端。任务变更只需要 API、MySQL 和前端；文档索引仍需要 worker 和 Embedding 服务。任务助手页选择写操作并生成提议，预览五分钟内有效。确认执行后页面重新读取任务及当前可见任务统计。刷新同一标签页可按执行账号恢复最近提议。
+
+接口入口为 POST /agent/proposals、GET /agent/proposals/{id}，以及向 /agent/proposals/{id}/{action} 提交 confirm、reject、cancel 或 execute。发生网络中断先 GET 核对，executed 读取原结果，confirmed 可重复提交同一编号执行，expired、invalidated、failed 需重新预览。提议和历史事件保存在独立新表，回退到 0006_agent_runs 需要两表为空并具备表级 DROP 权限。
+
+从项目根目录复现验收：
+
+```powershell
+Push-Location backend
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.migrate --target test status
+$env:EAH_RUN_MYSQL_TESTS = '1'
+& '.\.venv\Scripts\python.exe' -X utf8 -m pytest tests -q
+Remove-Item Env:EAH_RUN_MYSQL_TESTS
+Pop-Location
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
+Push-Location backend
+& '.\.venv\Scripts\python.exe' -X utf8 -m scripts.rag_browser_demo
+Pop-Location
 ```

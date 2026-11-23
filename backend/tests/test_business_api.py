@@ -247,12 +247,13 @@ def test_health_and_openapi_work_without_database_config(monkeypatch):
         assert client.get("/health").status_code == 200
         schema = client.get("/openapi.json").json()
         assert set(schema["paths"]) == {
-            "/health", "/departments", "/employees", "/tasks", "/tasks/{id}",
+            "/health", "/ready", "/departments", "/employees", "/tasks", "/tasks/{id}",
             "/tasks/{id}/status", "/tasks/{id}/assignee", "/tasks/stats",
             "/tasks/{id}/archive", "/tasks/{id}/comments", "/tasks/{id}/history",
             "/departments/{id}", "/employees/{id}", "/auth/login", "/auth/logout", "/auth/me",
             "/accounts", "/accounts/{id}", "/audit-logs",
-            "/rag/questions", "/tasks/{id}/documents", "/tasks/{id}/documents/{document_id}",
+            "/agent/proposals", "/agent/proposals/{id}", "/agent/proposals/{id}/{action}",
+            "/agent/runs", "/agent/runs/{id}", "/agent/runs/{id}/cancel", "/rag/questions", "/tasks/{id}/documents", "/tasks/{id}/documents/{document_id}",
             "/documents/{id}/versions/{number}/chunks/{ordinal}",
             "/documents", "/documents/{id}", "/documents/{id}/versions",
             "/documents/{id}/versions/{number}/download", "/documents/{id}/versions/{number}/retry",

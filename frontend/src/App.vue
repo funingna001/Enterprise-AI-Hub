@@ -7,6 +7,7 @@ import { getCurrentUser, login, logout, ROLE_LABELS } from './api/identity.js'
 import LoginView from './views/LoginView.vue'
 
 const pages = [
+  { id: 'agent', label: '任务助手', component: defineAsyncComponent(() => import('./views/AgentView.vue')) },
   { id: 'documents', label: '知识文档', component: defineAsyncComponent(() => import('./views/DocumentsView.vue')) },
   { id: 'tasks', label: '任务管理', component: defineAsyncComponent(() => import('./views/TasksView.vue')) },
   { id: 'departments', label: '部门管理', component: defineAsyncComponent(() => import('./views/DepartmentsView.vue')) },

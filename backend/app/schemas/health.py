@@ -8,3 +8,11 @@ class HealthResponse(BaseModel):
 
     status: Literal["ok"]
     service: Literal["enterprise-ai-hub"]
+
+
+class ReadyResponse(BaseModel):
+    status: Literal["ready"]
+
+
+class ReadinessError(BaseModel):
+    detail: str

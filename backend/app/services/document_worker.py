@@ -11,7 +11,9 @@ from app.services.document_index import Embeddings, IndexStore, ProcessingError,
 LEASE = timedelta(minutes=3)
 
 
-def split_document(raw, filename):
+def split_document(raw, filename, max_chars=1000):
+    if max_chars < 1:
+        raise ValueError("max_chars must be positive")
     pieces = []
     headings = []
     lines = []
@@ -36,9 +38,9 @@ def split_document(raw, filename):
                 headings[depth-1:] = []
                 headings.extend([""] * (depth - 1 - len(headings)))
                 headings.append(heading[2][:200])
-        for offset in range(0, len(line), 1000):
-            part = line[offset:offset+1000]
-            if length + len(part) + 1 > 1000:
+        for offset in range(0, len(line), max_chars):
+            part = line[offset:offset+max_chars]
+            if length + len(part) + 1 > max_chars:
                 flush()
                 length = 0
             if not lines:
@@ -52,7 +54,7 @@ def split_document(raw, filename):
     return pieces
 
 
-def process_one(factory, provider: Embeddings, index: IndexStore, *, document_id=None):
+def process_one(factory, provider: Embeddings, index: IndexStore, *, document_id=None, chunk_chars=1000):
     token = uuid4().hex
     now = utc_now()
     with factory.begin() as session:
@@ -68,7 +70,7 @@ def process_one(factory, provider: Embeddings, index: IndexStore, *, document_id
 
     owned = (Version.id == vid, Version.lease == token)
     try:
-        pieces = split_document(raw, filename)
+        pieces = split_document(raw, filename, chunk_chars)
         vectors = []
         for start in range(0, len(pieces), 16):
             with factory.begin() as session:

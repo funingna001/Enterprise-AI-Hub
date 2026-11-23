@@ -6,3 +6,7 @@ from app.models.document import Document, Version, Chunk, Vector
 from app.models.rag import RagRequest, TaskDocument
 
 __all__ = ["AuditLog", "Department", "Employee", "LoginSession", "Organization", "Task", "TaskComment", "TaskHistory", "UserAccount"]
+
+from app.models.agent import AgentRun, AgentStep
+
+from app.models.proposal import Proposal, ProposalEvent

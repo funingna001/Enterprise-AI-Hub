@@ -26,16 +26,16 @@ def test_mysql_versioned_upgrade_downgrade_restores_structure_and_records(test_d
     try:
         with engine.connect() as connection:
             initial = inspect_target(connection, migration_config())
-        assert initial["current"] == ["0005_rag"], "请先通过独立测试库迁移升至知识问答版本"
+        assert initial["current"] == ["0007_agent_proposals"], "请先通过独立测试库迁移升至知识问答版本"
         before = snapshot()
         try:
             upgraded = run_migration(engine, "upgrade", target="test", apply=True, script_location=probe)
-            assert upgraded["current"] == ["0006_probe_index"]
+            assert upgraded["current"] == ["0008_probe_index"]
             with engine.connect() as connection:
                 assert "ix_eah_migration_probe" in {index["name"] for index in inspect(connection).get_indexes("tasks")}
         finally:
-            restored = run_migration(engine, "downgrade", target="test", revision="0005_rag", apply=True, script_location=probe)
-        assert restored["current"] == ["0005_rag"]
+            restored = run_migration(engine, "downgrade", target="test", revision="0007_agent_proposals", apply=True, script_location=probe)
+        assert restored["current"] == ["0007_agent_proposals"]
         with engine.connect() as connection:
             assert "ix_eah_migration_probe" not in {index["name"] for index in inspect(connection).get_indexes("tasks")}
         assert snapshot() == before

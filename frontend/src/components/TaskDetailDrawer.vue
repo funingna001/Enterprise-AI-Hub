@@ -226,6 +226,7 @@ onBeforeUnmount(() => {
             <strong>{{ row.username }}</strong> <time>{{ formatTime(row.created_at) }}</time>
             <p v-if="tab === 'comments'">{{ row.body }}</p>
             <p v-else>{{ fields[row.field] || row.field }}：{{ display(row.field, row.old_value) }} → {{ display(row.field, row.new_value) }}
+              <small v-if="row.source?.startsWith('agent_')">（助手代为执行）</small>
               <small v-if="row.source === 'employee_delete'">（删除员工）</small>
               <small v-if="row.source === 'employee_transfer'">（员工调动）</small>
             </p>
