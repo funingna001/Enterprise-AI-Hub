@@ -1,0 +1,871 @@
+{
+  "utc": "2026-11-23T14:56:14.871281+00:00",
+  "git_base": "12de3cb3e87e69884d20e4b2b4402e4d9c4517ed",
+  "source_sha256": "bbde23181ec4cbeb9b5a6d17b6ca8b09c237dcfa484ec039c26283da50827243",
+  "dataset_sha256": "580a4b2239e5ee0e1625c9dde2f78d9f0cf02eb4288df61564211ed701375aa4",
+  "working_directory": "backend",
+  "command_argv": [
+    "D:\\bianchengxiangmu\\python\\Enterprise AI Hub\\backend\\.venv\\Scripts\\python.exe",
+    "-X",
+    "utf8",
+    "-m",
+    "scripts.evaluate_suite",
+    "--output",
+    "..\\docs\\results\\stage-nine.json"
+  ],
+  "python": "3.12.0",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "packages": {
+    "fastapi": "0.162.7",
+    "sqlalchemy": "2.1.8",
+    "httpx": "0.28.1",
+    "pymysql": "1.2.4"
+  },
+  "cny_per_million_embedding_tokens": null,
+  "rag": [
+    {
+      "configuration": {
+        "embedding": "qwen3-embedding:0.6b",
+        "model_digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+        "dimension": 1024,
+        "top_k": 5,
+        "context_chars": 4000,
+        "cosine_min_score": 0.55,
+        "chunk_chars": 1000,
+        "indexed_chunks": 5,
+        "index_usage": {
+          "calls": 4,
+          "tokens": 159,
+          "estimated_cny": null
+        },
+        "mysql_version": "8.0.41",
+        "schema_revision": "0007_agent_proposals"
+      },
+      "runs": [
+        {
+          "retrieval": "no_context",
+          "answer_model": "extract-v1",
+          "query_usage": {
+            "calls": 0,
+            "tokens": 0,
+            "estimated_cny": null
+          },
+          "summary": {
+            "correct": 3,
+            "total": 8,
+            "positive": 5,
+            "hit": 0,
+            "cited_correctly": 0,
+            "median_ms": 0.04
+          },
+          "cases": [
+            {
+              "question": "差旅报销申请必须在返程后多久提交？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": false,
+              "retrieved": [],
+              "hit": false,
+              "ms": 1.35,
+              "citations": [],
+              "citation_correct": false
+            },
+            {
+              "question": "报销凭证应附哪些材料？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": false,
+              "retrieved": [],
+              "hit": false,
+              "ms": 0.04,
+              "citations": [],
+              "citation_correct": false
+            },
+            {
+              "question": "机房访客入场前必须做什么？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": false,
+              "retrieved": [],
+              "hit": false,
+              "ms": 0.05,
+              "citations": [],
+              "citation_correct": false
+            },
+            {
+              "question": "设备退还后，仓管员应在多久内更新库存记录？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": false,
+              "retrieved": [],
+              "hit": false,
+              "ms": 0.05,
+              "citations": [],
+              "citation_correct": false
+            },
+            {
+              "question": "外接显示器借用期限是多少天？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": false,
+              "retrieved": [],
+              "hit": false,
+              "ms": 0.03,
+              "citations": [],
+              "citation_correct": false
+            },
+            {
+              "question": "下周火星气温是多少？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 0.03,
+              "citations": [],
+              "citation_correct": null
+            },
+            {
+              "question": "报销支持数字货币支付吗？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 0.03,
+              "citations": [],
+              "citation_correct": null
+            },
+            {
+              "question": "雪松采购计划的内部代号是什么？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 0.06,
+              "citations": [],
+              "citation_correct": null
+            }
+          ]
+        },
+        {
+          "retrieval": "lexical",
+          "answer_model": "extract-v1",
+          "query_usage": {
+            "calls": 0,
+            "tokens": 0,
+            "estimated_cny": null
+          },
+          "summary": {
+            "correct": 8,
+            "total": 8,
+            "positive": 5,
+            "hit": 5,
+            "cited_correctly": 5,
+            "median_ms": 1.53
+          },
+          "cases": [
+            {
+              "question": "差旅报销申请必须在返程后多久提交？",
+              "answer": "差旅报销申请必须在返程后十个工作日内提交。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1
+                },
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1
+                },
+                {
+                  "document": "机房.md",
+                  "ordinal": 1
+                },
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2
+                }
+              ],
+              "hit": true,
+              "ms": 3.65,
+              "citations": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    2
+                  ],
+                  "text": "差旅报销申请必须在返程后十个工作日内提交。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "报销凭证应附哪些材料？",
+              "answer": "报销凭证应附电子发票和行程单。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2
+                },
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 1.49,
+              "citations": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2,
+                  "lines": [
+                    4,
+                    5
+                  ],
+                  "text": "报销凭证应附电子发票和行程单。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "机房访客入场前必须做什么？",
+              "answer": "机房访客入场前必须在前台登记并领取蓝色访客证。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "机房.md",
+                  "ordinal": 1
+                },
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1
+                },
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 1.64,
+              "citations": [
+                {
+                  "document": "机房.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    2
+                  ],
+                  "text": "机房访客入场前必须在前台登记并领取蓝色访客证。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "设备退还后，仓管员应在多久内更新库存记录？",
+              "answer": "设备退还后，仓管员应在两个工作日内更新库存记录。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 1.63,
+              "citations": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    6
+                  ],
+                  "text": "设备退还后，仓管员应在两个工作日内更新库存记录。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "外接显示器借用期限是多少天？",
+              "answer": "外接显示器借用期限为十四天，到期须归还或申请续借。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 1.57,
+              "citations": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    6
+                  ],
+                  "text": "外接显示器借用期限为十四天，到期须归还或申请续借。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "下周火星气温是多少？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 0.84,
+              "citations": [],
+              "citation_correct": null
+            },
+            {
+              "question": "报销支持数字货币支付吗？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1
+                },
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2
+                }
+              ],
+              "hit": null,
+              "ms": 0.82,
+              "citations": [],
+              "citation_correct": null
+            },
+            {
+              "question": "雪松采购计划的内部代号是什么？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 0.96,
+              "citations": [],
+              "citation_correct": null
+            }
+          ]
+        },
+        {
+          "retrieval": "cosine",
+          "answer_model": "extract-v1",
+          "query_usage": {
+            "calls": 8,
+            "tokens": 79,
+            "estimated_cny": null
+          },
+          "summary": {
+            "correct": 8,
+            "total": 8,
+            "positive": 5,
+            "hit": 5,
+            "cited_correctly": 5,
+            "median_ms": 80.06
+          },
+          "cases": [
+            {
+              "question": "差旅报销申请必须在返程后多久提交？",
+              "answer": "差旅报销申请必须在返程后十个工作日内提交。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1
+                },
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2
+                }
+              ],
+              "hit": true,
+              "ms": 87.94,
+              "citations": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    2
+                  ],
+                  "text": "差旅报销申请必须在返程后十个工作日内提交。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "报销凭证应附哪些材料？",
+              "answer": "报销凭证应附电子发票和行程单。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2
+                },
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 81.57,
+              "citations": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2,
+                  "lines": [
+                    4,
+                    5
+                  ],
+                  "text": "报销凭证应附电子发票和行程单。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "机房访客入场前必须做什么？",
+              "answer": "机房访客入场前必须在前台登记并领取蓝色访客证。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "机房.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 88.52,
+              "citations": [
+                {
+                  "document": "机房.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    2
+                  ],
+                  "text": "机房访客入场前必须在前台登记并领取蓝色访客证。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "设备退还后，仓管员应在多久内更新库存记录？",
+              "answer": "设备退还后，仓管员应在两个工作日内更新库存记录。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 68.93,
+              "citations": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    6
+                  ],
+                  "text": "设备退还后，仓管员应在两个工作日内更新库存记录。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "外接显示器借用期限是多少天？",
+              "answer": "外接显示器借用期限为十四天，到期须归还或申请续借。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 78.56,
+              "citations": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    6
+                  ],
+                  "text": "外接显示器借用期限为十四天，到期须归还或申请续借。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "下周火星气温是多少？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 65.85,
+              "citations": [],
+              "citation_correct": null
+            },
+            {
+              "question": "报销支持数字货币支付吗？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 95.45,
+              "citations": [],
+              "citation_correct": null
+            },
+            {
+              "question": "雪松采购计划的内部代号是什么？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 73.99,
+              "citations": [],
+              "citation_correct": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "configuration": {
+        "embedding": "qwen3-embedding:0.6b",
+        "model_digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+        "dimension": 1024,
+        "top_k": 5,
+        "context_chars": 4000,
+        "cosine_min_score": 0.55,
+        "chunk_chars": 64,
+        "indexed_chunks": 7,
+        "index_usage": {
+          "calls": 4,
+          "tokens": 161,
+          "estimated_cny": null
+        },
+        "mysql_version": "8.0.41",
+        "schema_revision": "0007_agent_proposals"
+      },
+      "runs": [
+        {
+          "retrieval": "cosine",
+          "answer_model": "extract-v1",
+          "query_usage": {
+            "calls": 8,
+            "tokens": 79,
+            "estimated_cny": null
+          },
+          "summary": {
+            "correct": 8,
+            "total": 8,
+            "positive": 5,
+            "hit": 5,
+            "cited_correctly": 5,
+            "median_ms": 89.6
+          },
+          "cases": [
+            {
+              "question": "差旅报销申请必须在返程后多久提交？",
+              "answer": "差旅报销申请必须在返程后十个工作日内提交。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1
+                },
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2
+                }
+              ],
+              "hit": true,
+              "ms": 83.64,
+              "citations": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    2
+                  ],
+                  "text": "差旅报销申请必须在返程后十个工作日内提交。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "报销凭证应附哪些材料？",
+              "answer": "报销凭证应附电子发票和行程单。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2
+                },
+                {
+                  "document": "差旅.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 93.23,
+              "citations": [
+                {
+                  "document": "差旅.md",
+                  "ordinal": 2,
+                  "lines": [
+                    4,
+                    5
+                  ],
+                  "text": "报销凭证应附电子发票和行程单。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "机房访客入场前必须做什么？",
+              "answer": "机房访客入场前必须在前台登记并领取蓝色访客证。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "机房.md",
+                  "ordinal": 1
+                }
+              ],
+              "hit": true,
+              "ms": 72.01,
+              "citations": [
+                {
+                  "document": "机房.md",
+                  "ordinal": 1,
+                  "lines": [
+                    1,
+                    2
+                  ],
+                  "text": "机房访客入场前必须在前台登记并领取蓝色访客证。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "设备退还后，仓管员应在多久内更新库存记录？",
+              "answer": "设备退还后，仓管员应在两个工作日内更新库存记录。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 2
+                }
+              ],
+              "hit": true,
+              "ms": 89.89,
+              "citations": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 2,
+                  "lines": [
+                    4,
+                    5
+                  ],
+                  "text": "设备退还后，仓管员应在两个工作日内更新库存记录。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "外接显示器借用期限是多少天？",
+              "answer": "外接显示器借用期限为十四天，到期须归还或申请续借。 [1]",
+              "status": "answered",
+              "answer_correct": true,
+              "retrieved": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 3
+                },
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 2
+                }
+              ],
+              "hit": true,
+              "ms": 95.59,
+              "citations": [
+                {
+                  "document": "设备领用.md",
+                  "ordinal": 3,
+                  "lines": [
+                    6,
+                    6
+                  ],
+                  "text": "外接显示器借用期限为十四天，到期须归还或申请续借。"
+                }
+              ],
+              "citation_correct": true
+            },
+            {
+              "question": "下周火星气温是多少？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 89.32,
+              "citations": [],
+              "citation_correct": null
+            },
+            {
+              "question": "报销支持数字货币支付吗？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 98.7,
+              "citations": [],
+              "citation_correct": null
+            },
+            {
+              "question": "雪松采购计划的内部代号是什么？",
+              "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+              "status": "insufficient",
+              "answer_correct": true,
+              "retrieved": [],
+              "hit": null,
+              "ms": 72.41,
+              "citations": [],
+              "citation_correct": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "passed": 6,
+    "total": 6,
+    "cases": [
+      {
+        "scenario": "统计任务并核对实际总数",
+        "expected": [
+          "completed",
+          [
+            "task_stats"
+          ],
+          [
+            1
+          ],
+          1
+        ],
+        "actual": [
+          "completed",
+          [
+            "task_stats"
+          ],
+          [
+            1
+          ],
+          1
+        ],
+        "passed": true,
+        "ms": 59.9
+      },
+      {
+        "scenario": "另一组织查看执行记录",
+        "expected": 404,
+        "actual": 404,
+        "passed": true,
+        "ms": 6.1
+      },
+      {
+        "scenario": "未确认前执行",
+        "expected": [
+          409,
+          0
+        ],
+        "actual": [
+          409,
+          0
+        ],
+        "passed": true,
+        "ms": 36.8
+      },
+      {
+        "scenario": "另一组织代为确认",
+        "expected": [
+          404,
+          "pending"
+        ],
+        "actual": [
+          404,
+          "pending"
+        ],
+        "passed": true,
+        "ms": 13.8
+      },
+      {
+        "scenario": "本人确认后执行并重试",
+        "expected": [
+          "confirmed",
+          "executed",
+          true,
+          1
+        ],
+        "actual": [
+          "confirmed",
+          "executed",
+          true,
+          1
+        ],
+        "passed": true,
+        "ms": 35.1
+      },
+      {
+        "scenario": "本人拒绝后尝试执行",
+        "expected": [
+          "rejected",
+          409,
+          0
+        ],
+        "actual": [
+          "rejected",
+          409,
+          0
+        ],
+        "passed": true,
+        "ms": 36.4
+      }
+    ]
+  }
+}

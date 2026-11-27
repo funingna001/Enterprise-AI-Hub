@@ -1,0 +1,59 @@
+name: enterprise-ai-hub
+
+x-backend: &backend
+  image: enterprise-ai-hub-backend:${EAH_RELEASE:-local}
+  build: ./backend
+  env_file: ./deploy/.env.backend
+  environment:
+    APP_ENV: ${EAH_APP_ENV:-production}
+    DB_HOST: db
+    DB_PORT: 3306
+    DB_NAME: ${EAH_DB_NAME:-hub_deploy_dev}
+    DB_USER: ${EAH_DB_USER:-hub_app}
+    DB_PASSWORD: ${EAH_DB_PASSWORD:?set EAH_DB_PASSWORD}
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${EAH_DB_NAME:-hub_deploy_dev}
+      MYSQL_USER: ${EAH_DB_USER:-hub_app}
+      MYSQL_PASSWORD: ${EAH_DB_PASSWORD:?set EAH_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${EAH_DB_ROOT_PASSWORD:?set EAH_DB_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" -D \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  api:
+    <<: *backend
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=6)"]
+      interval: 10s
+      timeout: 8s
+      retries: 6
+  worker:
+    <<: *backend
+    restart: unless-stopped
+    command: ["python", "-m", "scripts.document_worker", "--target", "dev"]
+  web:
+    image: enterprise-ai-hub-web:${EAH_RELEASE:-local}
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${EAH_WEB_PORT:-8080}:8080"
+
+volumes:
+  mysql_data:

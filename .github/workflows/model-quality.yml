@@ -1,0 +1,37 @@
+name: Local model quality experiment
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      EMBEDDING_URL: http://127.0.0.1:11434/v1/embeddings
+      EMBEDDING_MODEL: qwen3-embedding:0.6b
+      EMBEDDING_DIMENSION: "1024"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r backend/requirements-dev.txt
+      - uses: ./.github/actions/test-mysql
+      - name: Start Ollama and fetch the evaluation weights
+        run: |
+          docker run --detach --name eah-ci-ollama --publish 127.0.0.1:11434:11434 ollama/ollama:0.40.17@sha256:ccc42bcd3d5fcf7ab0d532b300382154e1a4da56fc666bdb313b78ebdd912754
+          curl --fail --retry 20 --retry-connrefused http://127.0.0.1:11434/api/version
+          docker exec eah-ci-ollama ollama pull "$EMBEDDING_MODEL"
+          curl --fail http://127.0.0.1:11434/api/tags > "$RUNNER_TEMP/model-tags.json"
+          jq -e --arg model "$EMBEDDING_MODEL" 'any(.models[]; .name == $model and .digest == "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d")' "$RUNNER_TEMP/model-tags.json"
+      - run: python -X utf8 -m scripts.evaluate_suite --output "$RUNNER_TEMP/experiment.json"
+        working-directory: backend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/experiment.json
+            ${{ runner.temp }}/model-tags.json
+          retention-days: 30
+          if-no-files-found: error

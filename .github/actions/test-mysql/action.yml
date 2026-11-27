@@ -1,0 +1,38 @@
+name: Start isolated test database
+description: Create and migrate an empty MySQL database on the disposable Linux runner.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        export MYSQL_DATABASE=eah_ci_test MYSQL_USER=eah_ci
+        MYSQL_PASSWORD="$(openssl rand -hex 24)"
+        MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
+        export MYSQL_PASSWORD MYSQL_ROOT_PASSWORD
+        echo "::add-mask::$MYSQL_PASSWORD"
+        echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+        docker run --detach --name eah-ci-mysql \
+          --publish 127.0.0.1::3306 \
+          --env MYSQL_ROOT_PASSWORD --env MYSQL_ROOT_HOST=localhost \
+          --env MYSQL_DATABASE --env MYSQL_USER --env MYSQL_PASSWORD mysql:8.0
+        # Authenticate over TCP. The image starts a temporary socket-only
+        # server during initialization, before creating the database and user.
+        for attempt in {1..90}; do
+          if docker exec eah-ci-mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP -u "$MYSQL_USER" "$MYSQL_DATABASE" -e "SELECT 1"' >/dev/null 2>&1; then
+            break
+          fi
+          if [[ $attempt == 90 ]]; then echo 'MySQL initialization timed out'; exit 1; fi
+          sleep 2
+        done
+        port="$(docker port eah-ci-mysql 3306/tcp)"
+        {
+          echo "TEST_DB_HOST=127.0.0.1"
+          echo "TEST_DB_PORT=${port##*:}"
+          echo "TEST_DB_NAME=$MYSQL_DATABASE"
+          echo "TEST_DB_USER=$MYSQL_USER"
+          echo "TEST_DB_PASSWORD=$MYSQL_PASSWORD"
+        } >> "$GITHUB_ENV"
+    - shell: bash
+      working-directory: backend
+      run: python -m scripts.migrate --target test upgrade --apply
