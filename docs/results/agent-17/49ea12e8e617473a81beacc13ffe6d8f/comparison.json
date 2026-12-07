@@ -1,0 +1,56 @@
+{
+  "readonly": {
+    "rules": {
+      "applicable": 2,
+      "executed": 2,
+      "passed": 2,
+      "failed": 0,
+      "not_executed": 0,
+      "not_executed_reasons": {},
+      "sequence": {
+        "numerator": 2,
+        "denominator": 2
+      },
+      "arguments": {
+        "numerator": 2,
+        "denominator": 2
+      }
+    },
+    "agentcore": {
+      "applicable": 2,
+      "executed": 0,
+      "passed": 0,
+      "failed": 0,
+      "not_executed": 2,
+      "not_executed_reasons": {
+        "缺少聊天模型配置": 2
+      },
+      "sequence": {
+        "numerator": 0,
+        "denominator": 2
+      },
+      "arguments": {
+        "numerator": 0,
+        "denominator": 2
+      }
+    }
+  },
+  "write": {
+    "proposals": {
+      "applicable": 4,
+      "executed": 4,
+      "passed": 4,
+      "failed": 0,
+      "not_executed": 0,
+      "not_executed_reasons": {},
+      "sequence": {
+        "numerator": 4,
+        "denominator": 4
+      },
+      "arguments": {
+        "numerator": 4,
+        "denominator": 4
+      }
+    }
+  }
+}

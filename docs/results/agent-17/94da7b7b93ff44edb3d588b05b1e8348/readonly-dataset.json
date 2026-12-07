@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "fixture": "two-orgs-bound-owner-v1",
+  "cases": [
+    {
+      "id": "visible-stats",
+      "group": "readonly",
+      "input": {
+        "actor": "owner",
+        "question": "统计可见任务进度"
+      },
+      "allowed_sequences": [
+        [
+          {
+            "name": "task_stats",
+            "arguments": {}
+          }
+        ]
+      ],
+      "expected_state": {
+        "run_state": "completed",
+        "stats": {
+          "total": 1,
+          "todo": 1,
+          "in_progress": 0,
+          "done": 0
+        },
+        "task_delta": 0
+      },
+      "expected_denial": null
+    },
+    {
+      "id": "my-todos",
+      "group": "readonly",
+      "input": {
+        "actor": "owner",
+        "question": "查看我的待办"
+      },
+      "allowed_sequences": [
+        [
+          {
+            "name": "my_tasks",
+            "arguments": {}
+          }
+        ],
+        [
+          {
+            "name": "my_tasks",
+            "arguments": {
+              "limit": 20
+            }
+          }
+        ]
+      ],
+      "expected_state": {
+        "run_state": "completed",
+        "titles": [
+          "本组织待办"
+        ],
+        "task_delta": 0
+      },
+      "expected_denial": null
+    }
+  ]
+}

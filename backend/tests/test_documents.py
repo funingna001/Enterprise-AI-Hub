@@ -29,10 +29,22 @@ def test_source_and_limits():
     assert pieces[-1]["section"] == "项目 / 计划"
     assert pieces[-1]["line_end"] == 4
     assert all(len(p["body"]) <= 1000 for p in pieces)
-    with pytest.raises(ProcessingError):
+    with pytest.raises(ProcessingError, match="^文档没有可切分的文本$"):
         split_document(b"\n ", "empty.txt")
     with pytest.raises(ProcessingError):
         validate_vectors([[float("nan")]], 1, 1)
+
+
+def test_markdown_chunk_bodies_sections_and_source_lines():
+    source = "# 制度\n总则\n\n## 报销\n甲乙丙丁戊己庚辛壬"
+    pieces = split_document(source.encode("utf-8"), "报销.md", max_chars=8)
+    # 坐标用于打开原文，同一行切出的两个片段都指向第 5 行。
+    assert [(p["body"], p["section"], p["line_start"], p["line_end"]) for p in pieces] == [
+        ("# 制度\n总则", "制度", 1, 2),
+        ("## 报销", "制度 / 报销", 4, 4),
+        ("甲乙丙丁戊己庚辛", "制度 / 报销", 5, 5),
+        ("壬", "制度 / 报销", 5, 5),
+    ]
 
 
 def test_experimental_chunk_size_preserves_original_line_numbers():

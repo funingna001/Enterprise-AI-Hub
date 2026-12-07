@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r backend/requirements-dev.txt
+      - run: python -m pip install ./packages/deeprag ./packages/agentcore -r backend/requirements-dev.txt
       - uses: ./.github/actions/test-mysql
       - name: Start Ollama and fetch the evaluation weights
         run: |

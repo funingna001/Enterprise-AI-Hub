@@ -1,0 +1,115 @@
+{
+  "dataset_sha256": "3bed5336cd7c035593cc37b93841be28d1fb962a0221f2d4bc0a7b33ecad76bd",
+  "permission_probe": "仅审批人.md",
+  "runs": {
+    "bm25": {
+      "raw": "run-197c5c6b844242a1a0095347ad12f742.json",
+      "score": "bm25-score.json",
+      "summary": {
+        "hit": {
+          "numerator": 8,
+          "denominator": 9,
+          "rate": 0.8888888888888888
+        },
+        "citation_correct": {
+          "numerator": 7,
+          "denominator": 9,
+          "rate": 0.7777777777777778
+        },
+        "refusal_correct": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0
+        },
+        "failures": 0,
+        "cases": 13,
+        "latency_ms": {
+          "median": 7.746600080281496,
+          "samples": 13
+        },
+        "query_usage": {
+          "calls": {
+            "total": 0,
+            "known_cases": 13,
+            "all_cases": 13
+          },
+          "tokens": {
+            "total": 0,
+            "known_cases": 13,
+            "all_cases": 13
+          }
+        }
+      }
+    },
+    "cosine": {
+      "raw": "run-1d333d3d84194cbfa5a9a0e429c48531.json",
+      "score": "cosine-score.json",
+      "summary": {
+        "hit": {
+          "numerator": 8,
+          "denominator": 9,
+          "rate": 0.8888888888888888
+        },
+        "citation_correct": {
+          "numerator": 7,
+          "denominator": 9,
+          "rate": 0.7777777777777778
+        },
+        "refusal_correct": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0
+        },
+        "failures": 0,
+        "cases": 13,
+        "latency_ms": {
+          "median": 70.26159996166825,
+          "samples": 13
+        },
+        "query_usage": {
+          "calls": {
+            "total": 13,
+            "known_cases": 13,
+            "all_cases": 13
+          },
+          "tokens": {
+            "total": 140,
+            "known_cases": 13,
+            "all_cases": 13
+          }
+        }
+      }
+    }
+  },
+  "scope_checks": {
+    "reader": {
+      "paths": [
+        "差旅.md",
+        "机房.md",
+        "设备领用.md"
+      ],
+      "chunks": 5,
+      "probe_http": 404
+    },
+    "buyer": {
+      "paths": [
+        "仅审批人.md"
+      ],
+      "chunks": 1,
+      "probe_http": 200
+    }
+  },
+  "mysql_version": "8.0.41",
+  "schema_revision": "0007_agent_proposals",
+  "embedding_preparation": {
+    "model": "qwen3-embedding:0.6b",
+    "dimension": 1024,
+    "model_digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "index_usage": {
+      "calls": 1,
+      "tokens": 185
+    },
+    "status": "ready"
+  },
+  "source_sha256": "3581a1f8145137910856f071b7421ab9be746e974fc23bc7d57a50c697e69b9a"
+}

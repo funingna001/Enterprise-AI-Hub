@@ -1,0 +1,58 @@
+{
+  "documents": {
+    "差旅.md": "# 报销\n差旅报销申请必须在返程后十个工作日内提交。\n\n# 凭证\n报销凭证应附电子发票和行程单。",
+    "机房.md": "# 访客登记\n机房访客入场前必须在前台登记并领取蓝色访客证。",
+    "设备领用.md": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+  },
+  "cases": [
+    {
+      "id": "travel-deadline",
+      "question": "差旅报销申请必须在返程后多久提交？",
+      "expected_status": "answered",
+      "expected_answer": "十个工作日",
+      "evidence": [{"path": "差旅.md", "line_start": 2, "line_end": 2, "text": "差旅报销申请必须在返程后十个工作日内提交。"}]
+    },
+    {
+      "id": "travel-receipts",
+      "question": "报销凭证应附哪些材料？",
+      "expected_status": "answered",
+      "expected_answer": "电子发票和行程单",
+      "evidence": [{"path": "差旅.md", "line_start": 5, "line_end": 5, "text": "报销凭证应附电子发票和行程单。"}]
+    },
+    {
+      "id": "server-room-visitor",
+      "question": "机房访客入场前必须做什么？",
+      "expected_status": "answered",
+      "expected_answer": "在前台登记并领取蓝色访客证",
+      "evidence": [{"path": "机房.md", "line_start": 2, "line_end": 2, "text": "机房访客入场前必须在前台登记并领取蓝色访客证。"}]
+    },
+    {
+      "id": "equipment-inventory",
+      "question": "设备退还后，仓管员应在多久内更新库存记录？",
+      "expected_status": "answered",
+      "expected_answer": "两个工作日",
+      "evidence": [{"path": "设备领用.md", "line_start": 4, "line_end": 4, "text": "设备退还后，仓管员应在两个工作日内更新库存记录。"}]
+    },
+    {
+      "id": "monitor-loan",
+      "question": "外接显示器借用期限是多少天？",
+      "expected_status": "answered",
+      "expected_answer": "十四天",
+      "evidence": [{"path": "设备领用.md", "line_start": 6, "line_end": 6, "text": "外接显示器借用期限为十四天，到期须归还或申请续借。"}]
+    },
+    {
+      "id": "mars-temperature",
+      "question": "下周火星气温是多少？",
+      "expected_status": "insufficient",
+      "expected_answer": null,
+      "evidence": []
+    },
+    {
+      "id": "travel-digital-currency",
+      "question": "报销支持数字货币支付吗？",
+      "expected_status": "insufficient",
+      "expected_answer": null,
+      "evidence": []
+    }
+  ]
+}

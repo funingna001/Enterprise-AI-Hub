@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "run_id": "49ea12e8e617473a81beacc13ffe6d8f-rules",
+  "dataset_sha256": "568def0658d1f7aacfd098a4275acf13a23737d396ed653bd8fda235fba67f76",
+  "target": "rules",
+  "cases": [
+    {
+      "id": "visible-stats",
+      "status": "executed",
+      "calls": [
+        {
+          "name": "task_stats",
+          "arguments": {}
+        }
+      ],
+      "state": {
+        "run_state": "completed",
+        "stats": {
+          "total": 1,
+          "todo": 1,
+          "in_progress": 0,
+          "done": 0
+        },
+        "task_delta": 0
+      },
+      "request_ms": 48.91,
+      "http_status": 200,
+      "steps": [
+        {
+          "tool": "task_stats",
+          "state": "completed",
+          "elapsed_ms": 0
+        }
+      ],
+      "run_error": null,
+      "task_counts": [
+        1,
+        1
+      ],
+      "elapsed_ms": 144.63
+    },
+    {
+      "id": "my-todos",
+      "status": "executed",
+      "calls": [
+        {
+          "name": "my_tasks",
+          "arguments": {}
+        }
+      ],
+      "state": {
+        "run_state": "completed",
+        "titles": [
+          "本组织待办"
+        ],
+        "task_delta": 0
+      },
+      "request_ms": 43.52,
+      "http_status": 200,
+      "steps": [
+        {
+          "tool": "my_tasks",
+          "state": "completed",
+          "elapsed_ms": 0
+        }
+      ],
+      "run_error": null,
+      "task_counts": [
+        1,
+        1
+      ],
+      "elapsed_ms": 62.76
+    }
+  ]
+}

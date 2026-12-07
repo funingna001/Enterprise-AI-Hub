@@ -12,6 +12,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m pip install ./packages/deeprag ./packages/agenteval ./packages/agentcore
+      - run: python -I -m unittest discover -s packages/deeprag/tests -v
+      - run: python -I -m unittest discover -s packages/agenteval/tests -v
+      - run: python -I -m unittest discover -s packages/agentcore/tests -v
       - run: python -m pip install -r backend/requirements-dev.txt
       - run: python -m pytest -q backend/tests -m "not mysql"
 
@@ -49,7 +53,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r backend/requirements-dev.txt
+      - run: python -m pip install ./packages/deeprag ./packages/agenteval ./packages/agentcore -r backend/requirements-dev.txt
       - uses: ./.github/actions/test-mysql
       - run: python -m pytest -q backend/tests -m mysql
         env:

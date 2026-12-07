@@ -1,0 +1,436 @@
+{
+  "schema_version": 1,
+  "run_id": "197c5c6b844242a1a0095347ad12f742",
+  "started_at": "2026-12-04T14:08:19.950561+00:00",
+  "dataset_sha256": "3bed5336cd7c035593cc37b93841be28d1fb962a0221f2d4bc0a7b33ecad76bd",
+  "configuration": {
+    "target": "hub.sources_query",
+    "retrieval": "bm25",
+    "top_k": 3,
+    "chunk_chars": 1000,
+    "context_chars": 4000,
+    "answer_model": "extract-v1",
+    "min_score": 0,
+    "positive_scores_only": true,
+    "k1": 1.2,
+    "b": 0.75
+  },
+  "cases": [
+    {
+      "id": "travel-deadline",
+      "elapsed_ms": 13.32130003720522,
+      "status": "answered",
+      "answer": "差旅报销申请必须在返程后十个工作日内提交。 [1]",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 16.471438507218206,
+          "path": "差旅.md",
+          "section": "报销",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 报销\n差旅报销申请必须在返程后十个工作日内提交。"
+        },
+        {
+          "rank": 2,
+          "score": 1.6102545110198314,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        },
+        {
+          "rank": 3,
+          "score": 1.2652040448526638,
+          "path": "机房.md",
+          "section": "访客登记",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 访客登记\n机房访客入场前必须在前台登记并领取蓝色访客证。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "差旅.md",
+          "section": "报销",
+          "line_start": 2,
+          "line_end": 2,
+          "text": "差旅报销申请必须在返程后十个工作日内提交。"
+        }
+      ],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "travel-receipts",
+      "elapsed_ms": 8.788300212472677,
+      "status": "answered",
+      "answer": "报销凭证应附电子发票和行程单。 [1]",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 9.088392027248592,
+          "path": "差旅.md",
+          "section": "凭证",
+          "line_start": 4,
+          "line_end": 5,
+          "text": "# 凭证\n报销凭证应附电子发票和行程单。"
+        },
+        {
+          "rank": 2,
+          "score": 1.3862705580764663,
+          "path": "差旅.md",
+          "section": "报销",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 报销\n差旅报销申请必须在返程后十个工作日内提交。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "差旅.md",
+          "section": "凭证",
+          "line_start": 5,
+          "line_end": 5,
+          "text": "报销凭证应附电子发票和行程单。"
+        }
+      ],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "server-room-visitor",
+      "elapsed_ms": 9.131199680268764,
+      "status": "answered",
+      "answer": "机房访客入场前必须在前台登记并领取蓝色访客证。 [1]",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 12.756380256287068,
+          "path": "机房.md",
+          "section": "访客登记",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 访客登记\n机房访客入场前必须在前台登记并领取蓝色访客证。"
+        },
+        {
+          "rank": 2,
+          "score": 0.6666535666956919,
+          "path": "差旅.md",
+          "section": "报销",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 报销\n差旅报销申请必须在返程后十个工作日内提交。"
+        },
+        {
+          "rank": 3,
+          "score": 0.3090226680108669,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "机房.md",
+          "section": "访客登记",
+          "line_start": 2,
+          "line_end": 2,
+          "text": "机房访客入场前必须在前台登记并领取蓝色访客证。"
+        }
+      ],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "equipment-inventory",
+      "elapsed_ms": 8.347499649971724,
+      "status": "answered",
+      "answer": "设备退还后，仓管员应在两个工作日内更新库存记录。 [1]",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 12.403127554944986,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 4,
+          "line_end": 4,
+          "text": "设备退还后，仓管员应在两个工作日内更新库存记录。"
+        }
+      ],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "monitor-loan",
+      "elapsed_ms": 7.746600080281496,
+      "status": "answered",
+      "answer": "外接显示器借用期限为十四天，到期须归还或申请续借。 [1]",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 5.481346849361871,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        },
+        {
+          "rank": 2,
+          "score": 4.422620173542083,
+          "path": "设备领用.md",
+          "section": "投影仪借用",
+          "line_start": 8,
+          "line_end": 9,
+          "text": "# 投影仪借用\n外接投影仪借用期限为三天，到期须归还或申请续借。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 6,
+          "line_end": 6,
+          "text": "外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "mars-temperature",
+      "elapsed_ms": 2.0304000936448574,
+      "status": "insufficient",
+      "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+      "candidates": [],
+      "citations": [],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "travel-digital-currency",
+      "elapsed_ms": 1.8743001855909824,
+      "status": "insufficient",
+      "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 1.3862705580764663,
+          "path": "差旅.md",
+          "section": "报销",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 报销\n差旅报销申请必须在返程后十个工作日内提交。"
+        },
+        {
+          "rank": 2,
+          "score": 1.1779241046505302,
+          "path": "差旅.md",
+          "section": "凭证",
+          "line_start": 4,
+          "line_end": 5,
+          "text": "# 凭证\n报销凭证应附电子发票和行程单。"
+        }
+      ],
+      "citations": [],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "travel-paraphrase",
+      "elapsed_ms": 1.8138997256755829,
+      "status": "insufficient",
+      "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 0.7948036425827374,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "citations": [],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "device-paraphrase",
+      "elapsed_ms": 1.8714000470936298,
+      "status": "insufficient",
+      "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 1.5896072851654748,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "citations": [],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "projector-loan",
+      "elapsed_ms": 8.212599903345108,
+      "status": "answered",
+      "answer": "外接投影仪借用期限为三天，到期须归还或申请续借。 [1]",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 12.415744271044423,
+          "path": "设备领用.md",
+          "section": "投影仪借用",
+          "line_start": 8,
+          "line_end": 9,
+          "text": "# 投影仪借用\n外接投影仪借用期限为三天，到期须归还或申请续借。"
+        },
+        {
+          "rank": 2,
+          "score": 2.3021322790309213,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "设备领用.md",
+          "section": "投影仪借用",
+          "line_start": 9,
+          "line_end": 9,
+          "text": "外接投影仪借用期限为三天，到期须归还或申请续借。"
+        }
+      ],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "projector-fine",
+      "elapsed_ms": 2.155099995434284,
+      "status": "insufficient",
+      "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 7.926114671108847,
+          "path": "设备领用.md",
+          "section": "投影仪借用",
+          "line_start": 8,
+          "line_end": 9,
+          "text": "# 投影仪借用\n外接投影仪借用期限为三天，到期须归还或申请续借。"
+        },
+        {
+          "rank": 2,
+          "score": 1.003864346464023,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "citations": [],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "purchase-denied",
+      "elapsed_ms": 2.088000066578388,
+      "status": "insufficient",
+      "answer": "当前可访问的资料中没有足够依据回答这个问题。",
+      "candidates": [],
+      "citations": [],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    },
+    {
+      "id": "purchase-allowed",
+      "elapsed_ms": 23.699400015175343,
+      "status": "answered",
+      "answer": "雪松采购计划的内部代号是青鹭。 [1]",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 3.16450279696959,
+          "path": "仅审批人.md",
+          "section": "专用编号",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 专用编号\n雪松采购计划的内部代号是青鹭。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "仅审批人.md",
+          "section": "专用编号",
+          "line_start": 2,
+          "line_end": 2,
+          "text": "雪松采购计划的内部代号是青鹭。"
+        }
+      ],
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      },
+      "error": null
+    }
+  ]
+}

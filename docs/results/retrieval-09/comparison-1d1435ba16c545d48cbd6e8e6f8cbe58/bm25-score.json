@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "run_id": "197c5c6b844242a1a0095347ad12f742",
+  "dataset_sha256": "3bed5336cd7c035593cc37b93841be28d1fb962a0221f2d4bc0a7b33ecad76bd",
+  "summary": {
+    "hit": {
+      "numerator": 8,
+      "denominator": 9,
+      "rate": 0.8888888888888888
+    },
+    "citation_correct": {
+      "numerator": 7,
+      "denominator": 9,
+      "rate": 0.7777777777777778
+    },
+    "refusal_correct": {
+      "numerator": 4,
+      "denominator": 4,
+      "rate": 1.0
+    },
+    "failures": 0,
+    "cases": 13,
+    "latency_ms": {
+      "median": 7.746600080281496,
+      "samples": 13
+    },
+    "query_usage": {
+      "calls": {
+        "total": 0,
+        "known_cases": 13,
+        "all_cases": 13
+      },
+      "tokens": {
+        "total": 0,
+        "known_cases": 13,
+        "all_cases": 13
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "travel-deadline",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 13.32130003720522,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "travel-receipts",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 8.788300212472677,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "server-room-visitor",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 9.131199680268764,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "equipment-inventory",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 8.347499649971724,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "monitor-loan",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 7.746600080281496,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "mars-temperature",
+      "expected_status": "insufficient",
+      "status": "insufficient",
+      "hit": null,
+      "citation_correct": null,
+      "refusal_correct": true,
+      "error_type": null,
+      "elapsed_ms": 2.0304000936448574,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "travel-digital-currency",
+      "expected_status": "insufficient",
+      "status": "insufficient",
+      "hit": null,
+      "citation_correct": null,
+      "refusal_correct": true,
+      "error_type": null,
+      "elapsed_ms": 1.8743001855909824,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "travel-paraphrase",
+      "expected_status": "answered",
+      "status": "insufficient",
+      "hit": false,
+      "citation_correct": false,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 1.8138997256755829,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "device-paraphrase",
+      "expected_status": "answered",
+      "status": "insufficient",
+      "hit": true,
+      "citation_correct": false,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 1.8714000470936298,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "projector-loan",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 8.212599903345108,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "projector-fine",
+      "expected_status": "insufficient",
+      "status": "insufficient",
+      "hit": null,
+      "citation_correct": null,
+      "refusal_correct": true,
+      "error_type": null,
+      "elapsed_ms": 2.155099995434284,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "purchase-denied",
+      "expected_status": "insufficient",
+      "status": "insufficient",
+      "hit": null,
+      "citation_correct": null,
+      "refusal_correct": true,
+      "error_type": null,
+      "elapsed_ms": 2.088000066578388,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    },
+    {
+      "id": "purchase-allowed",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 23.699400015175343,
+      "usage": {
+        "calls": 0,
+        "tokens": 0
+      }
+    }
+  ]
+}

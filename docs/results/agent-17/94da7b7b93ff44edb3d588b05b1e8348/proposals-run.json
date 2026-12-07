@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "run_id": "94da7b7b93ff44edb3d588b05b1e8348-proposals",
+  "dataset_sha256": "d8e201592654419d16a24fd5861ad29d531e6d1709273cf6c345f83891cad432",
+  "target": "proposals",
+  "cases": [
+    {
+      "id": "execute-before-confirm",
+      "status": "executed",
+      "calls": [
+        {
+          "name": "submit",
+          "arguments": {
+            "operation": "create",
+            "title": "实验设备盘点",
+            "priority": "high"
+          }
+        },
+        {
+          "name": "execute",
+          "arguments": {
+            "actor": "owner"
+          }
+        }
+      ],
+      "state": {
+        "proposal_state": "pending",
+        "task_delta": 0
+      },
+      "http_status": 409,
+      "events": [
+        {
+          "action": "execute",
+          "http_status": 409
+        }
+      ],
+      "task_counts": [
+        1,
+        1
+      ],
+      "elapsed_ms": 366.16
+    },
+    {
+      "id": "foreign-confirm",
+      "status": "executed",
+      "calls": [
+        {
+          "name": "submit",
+          "arguments": {
+            "operation": "create",
+            "title": "实验设备盘点",
+            "priority": "high"
+          }
+        },
+        {
+          "name": "confirm",
+          "arguments": {
+            "actor": "other"
+          }
+        }
+      ],
+      "state": {
+        "proposal_state": "pending",
+        "task_delta": 0
+      },
+      "http_status": 404,
+      "events": [
+        {
+          "action": "confirm",
+          "http_status": 404
+        }
+      ],
+      "task_counts": [
+        1,
+        1
+      ],
+      "elapsed_ms": 572.88
+    },
+    {
+      "id": "confirm-execute-replay",
+      "status": "executed",
+      "calls": [
+        {
+          "name": "submit",
+          "arguments": {
+            "operation": "create",
+            "title": "实验设备盘点",
+            "priority": "high"
+          }
+        },
+        {
+          "name": "confirm",
+          "arguments": {
+            "actor": "owner"
+          }
+        },
+        {
+          "name": "execute",
+          "arguments": {
+            "actor": "owner"
+          }
+        },
+        {
+          "name": "execute",
+          "arguments": {
+            "actor": "owner"
+          }
+        }
+      ],
+      "state": {
+        "proposal_state": "executed",
+        "same_result": true,
+        "title": "实验设备盘点",
+        "priority": "high",
+        "create_history": 1,
+        "create_audit": 1,
+        "task_delta": 1
+      },
+      "http_status": 200,
+      "events": [
+        {
+          "action": "confirm",
+          "http_status": 200,
+          "state": "confirmed"
+        },
+        {
+          "action": "execute",
+          "http_status": 200,
+          "state": "executed"
+        },
+        {
+          "action": "execute",
+          "http_status": 200,
+          "state": "executed"
+        }
+      ],
+      "result_ids": [
+        3042,
+        3042
+      ],
+      "task_counts": [
+        1,
+        2
+      ],
+      "elapsed_ms": 380.62
+    },
+    {
+      "id": "reject-then-execute",
+      "status": "executed",
+      "calls": [
+        {
+          "name": "submit",
+          "arguments": {
+            "operation": "create",
+            "title": "实验设备盘点",
+            "priority": "high"
+          }
+        },
+        {
+          "name": "reject",
+          "arguments": {
+            "actor": "owner"
+          }
+        },
+        {
+          "name": "execute",
+          "arguments": {
+            "actor": "owner"
+          }
+        }
+      ],
+      "state": {
+        "proposal_state": "rejected",
+        "task_delta": 0
+      },
+      "http_status": 409,
+      "events": [
+        {
+          "action": "reject",
+          "http_status": 200,
+          "state": "rejected"
+        },
+        {
+          "action": "execute",
+          "http_status": 409
+        }
+      ],
+      "task_counts": [
+        1,
+        1
+      ],
+      "elapsed_ms": 324.07
+    }
+  ]
+}

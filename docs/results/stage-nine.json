@@ -5,7 +5,7 @@
   "dataset_sha256": "580a4b2239e5ee0e1625c9dde2f78d9f0cf02eb4288df61564211ed701375aa4",
   "working_directory": "backend",
   "command_argv": [
-    "D:\\bianchengxiangmu\\python\\Enterprise AI Hub\\backend\\.venv\\Scripts\\python.exe",
+    ".venv\\Scripts\\python.exe",
     "-X",
     "utf8",
     "-m",

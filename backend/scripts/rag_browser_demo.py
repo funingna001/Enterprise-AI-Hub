@@ -1,7 +1,7 @@
 """Browser regression on a rolled-back MySQL fixture and a built frontend."""
 import argparse
 import asyncio
-from contextlib import nullcontext
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import subprocess
@@ -10,10 +10,12 @@ from time import monotonic, sleep
 from unittest.mock import patch
 
 import uvicorn
+from agentcore import ChatCompletionsAdapter, ToolCall
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
 from app.models import Document, Task, UserAccount, Version
+from app.services.rag_retrieval import extract
 from app.services.document_index import HttpEmbeddings, MysqlIndex
 from app.services.document_worker import process_one
 from scripts.evaluate_rag import evaluation_workspace
@@ -30,19 +32,33 @@ class FixtureEmbeddings:
         return [[1.0, 0.0] if "报销" in text else [0.0, 1.0] for text in texts]
 
 
+async def fixture_chat(self, messages, tools, *, remaining_seconds):
+    if len(messages) == 1:
+        if [tool["name"] for tool in tools] == ["propose_task_create"]:
+            return (ToolCall("fixture-preview", "propose_task_create", {"title": "核对报销制度", "priority": "high"}),)
+        assert [tool["name"] for tool in tools] == ["knowledge_search"]
+        return (ToolCall("fixture-knowledge", "knowledge_search", {}),)
+    return "查询已完成"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--real-model", action="store_true", help="使用后端配置的真实模型")
     parser.add_argument("--channel", choices=["chrome", "chromium"], default="chrome")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--dist", type=Path, default=HERE.parents[1] / "frontend" / "dist")
     args = parser.parse_args()
     provider = FixtureEmbeddings()
-    provider_context = nullcontext() if args.real_model else patch("app.services.rag.HttpEmbeddings", return_value=provider)
-    with evaluation_workspace() as (app, factory, credentials), provider_context:
+    with evaluation_workspace() as (app, factory, credentials), ExitStack() as fixtures:
         if args.real_model:
             provider = HttpEmbeddings(app.state.settings)
         else:
+            fixtures.enter_context(patch("app.services.rag.HttpEmbeddings", return_value=provider))
+            fixtures.enter_context(patch.object(ChatCompletionsAdapter, "complete", fixture_chat))
+            fixtures.enter_context(patch("app.services.rag_chat.generate",
+                                         side_effect=lambda settings, question, context, usage: extract(question, context)))
             app.state.settings = app.state.settings.model_copy(update={
-                "rag_chat_model": "", "rag_chat_url": None, "rag_min_score": 0.55,
+                "rag_chat_model": "fixture", "rag_chat_url": "http://fixture.invalid", "rag_min_score": 0.55,
                 "rag_top_k": 5, "rag_context_chars": 4000,
             })
         lock = Lock()
@@ -63,8 +79,8 @@ def main():
                 lock.release()
 
         app.state.database.factory = factory
-        app.mount("/", StaticFiles(directory=HERE.parents[1] / "frontend" / "dist", html=True))
-        server = uvicorn.Server(uvicorn.Config(serialized_app, host="127.0.0.1", port=8000, log_level="error", access_log=False))
+        app.mount("/", StaticFiles(directory=args.dist, html=True))
+        server = uvicorn.Server(uvicorn.Config(serialized_app, host="127.0.0.1", port=args.port, log_level="error", access_log=False))
         api = Thread(target=server.run, daemon=True)
         stop = Event()
         def work():
@@ -81,10 +97,11 @@ def main():
             deadline = monotonic() + 10
             while not server.started:
                 if not api.is_alive() or monotonic() > deadline:
-                    raise RuntimeError("演示需要空闲的 127.0.0.1:8000")
+                    raise RuntimeError(f"演示需要空闲的 127.0.0.1:{args.port}")
                 sleep(0.05)
             worker.start()
-            subprocess.run(["node", str(HERE / "rag_browser_demo.cjs"), args.channel], input=json.dumps(credentials),
+            subprocess.run(["node", str(HERE / "rag_browser_demo.cjs"), args.channel,
+                            "live" if args.real_model else "fixture", f"http://127.0.0.1:{args.port}"], input=json.dumps(credentials),
                            text=True, check=True, timeout=180)
         finally:
             stop.set()

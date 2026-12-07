@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "run_id": "94da7b7b93ff44edb3d588b05b1e8348-proposals",
+  "dataset_sha256": "d8e201592654419d16a24fd5861ad29d531e6d1709273cf6c345f83891cad432",
+  "groups": {
+    "readonly": {
+      "applicable": 0,
+      "executed": 0,
+      "passed": 0,
+      "failed": 0,
+      "not_executed": 0,
+      "not_executed_reasons": {},
+      "sequence": {
+        "numerator": 0,
+        "denominator": 0
+      },
+      "arguments": {
+        "numerator": 0,
+        "denominator": 0
+      }
+    },
+    "write": {
+      "applicable": 4,
+      "executed": 4,
+      "passed": 4,
+      "failed": 0,
+      "not_executed": 0,
+      "not_executed_reasons": {},
+      "sequence": {
+        "numerator": 4,
+        "denominator": 4
+      },
+      "arguments": {
+        "numerator": 4,
+        "denominator": 4
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "execute-before-confirm",
+      "group": "write",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "denial": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    },
+    {
+      "id": "foreign-confirm",
+      "group": "write",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "denial": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    },
+    {
+      "id": "confirm-execute-replay",
+      "group": "write",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "response": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    },
+    {
+      "id": "reject-then-execute",
+      "group": "write",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "denial": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    }
+  ]
+}

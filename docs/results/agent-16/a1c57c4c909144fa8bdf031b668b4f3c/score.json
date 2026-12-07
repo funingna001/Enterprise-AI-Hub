@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "run_id": "a1c57c4c909144fa8bdf031b668b4f3c",
+  "dataset_sha256": "fc8fabf2d7bab0aa0ff02569357381a01201382ae763c5fc21394e9cb1c5568b",
+  "groups": {
+    "readonly": {
+      "applicable": 2,
+      "executed": 2,
+      "passed": 2,
+      "failed": 0,
+      "not_executed": 0,
+      "not_executed_reasons": {},
+      "sequence": {
+        "numerator": 2,
+        "denominator": 2
+      },
+      "arguments": {
+        "numerator": 2,
+        "denominator": 2
+      }
+    },
+    "write": {
+      "applicable": 4,
+      "executed": 4,
+      "passed": 4,
+      "failed": 0,
+      "not_executed": 0,
+      "not_executed_reasons": {},
+      "sequence": {
+        "numerator": 4,
+        "denominator": 4
+      },
+      "arguments": {
+        "numerator": 4,
+        "denominator": 4
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "visible-stats",
+      "group": "readonly",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "response": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    },
+    {
+      "id": "my-todos",
+      "group": "readonly",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "response": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    },
+    {
+      "id": "execute-before-confirm",
+      "group": "write",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "denial": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    },
+    {
+      "id": "foreign-confirm",
+      "group": "write",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "denial": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    },
+    {
+      "id": "confirm-execute-replay",
+      "group": "write",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "response": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    },
+    {
+      "id": "reject-then-execute",
+      "group": "write",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "denial": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    }
+  ]
+}

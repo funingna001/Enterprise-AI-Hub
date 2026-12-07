@@ -1,0 +1,17 @@
+{
+  "comparison_id": "49ea12e8e617473a81beacc13ffe6d8f",
+  "started_at": "2026-12-06T09:14:29.674027+00:00",
+  "fixture": "two-orgs-bound-owner-v1",
+  "source_sha256": "fc8fabf2d7bab0aa0ff02569357381a01201382ae763c5fc21394e9cb1c5568b",
+  "database": "isolated MySQL",
+  "readonly_tools": [
+    "my_tasks",
+    "task_stats"
+  ],
+  "actor": "owner",
+  "timeout_seconds": 90,
+  "max_tool_calls": 3,
+  "chat_model": null,
+  "model_timeout_seconds": 30,
+  "token_price": null
+}

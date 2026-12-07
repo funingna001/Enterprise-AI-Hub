@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "run_id": "94da7b7b93ff44edb3d588b05b1e8348-agentcore",
+  "dataset_sha256": "568def0658d1f7aacfd098a4275acf13a23737d396ed653bd8fda235fba67f76",
+  "groups": {
+    "readonly": {
+      "applicable": 2,
+      "executed": 2,
+      "passed": 2,
+      "failed": 0,
+      "not_executed": 0,
+      "not_executed_reasons": {},
+      "sequence": {
+        "numerator": 2,
+        "denominator": 2
+      },
+      "arguments": {
+        "numerator": 2,
+        "denominator": 2
+      }
+    },
+    "write": {
+      "applicable": 0,
+      "executed": 0,
+      "passed": 0,
+      "failed": 0,
+      "not_executed": 0,
+      "not_executed_reasons": {},
+      "sequence": {
+        "numerator": 0,
+        "denominator": 0
+      },
+      "arguments": {
+        "numerator": 0,
+        "denominator": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "visible-stats",
+      "group": "readonly",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "response": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    },
+    {
+      "id": "my-todos",
+      "group": "readonly",
+      "checks": {
+        "sequence": true,
+        "arguments": true,
+        "state": true,
+        "response": true
+      },
+      "reasons": [],
+      "outcome": "passed"
+    }
+  ]
+}

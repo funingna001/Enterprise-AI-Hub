@@ -2,7 +2,9 @@ name: enterprise-ai-hub
 
 x-backend: &backend
   image: enterprise-ai-hub-backend:${EAH_RELEASE:-local}
-  build: ./backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
   env_file: ./deploy/.env.backend
   environment:
     APP_ENV: ${EAH_APP_ENV:-production}

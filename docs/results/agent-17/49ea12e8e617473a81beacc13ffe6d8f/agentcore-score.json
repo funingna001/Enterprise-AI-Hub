@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "run_id": "49ea12e8e617473a81beacc13ffe6d8f-agentcore",
+  "dataset_sha256": "568def0658d1f7aacfd098a4275acf13a23737d396ed653bd8fda235fba67f76",
+  "groups": {
+    "readonly": {
+      "applicable": 2,
+      "executed": 0,
+      "passed": 0,
+      "failed": 0,
+      "not_executed": 2,
+      "not_executed_reasons": {
+        "缺少聊天模型配置": 2
+      },
+      "sequence": {
+        "numerator": 0,
+        "denominator": 2
+      },
+      "arguments": {
+        "numerator": 0,
+        "denominator": 2
+      }
+    },
+    "write": {
+      "applicable": 0,
+      "executed": 0,
+      "passed": 0,
+      "failed": 0,
+      "not_executed": 0,
+      "not_executed_reasons": {},
+      "sequence": {
+        "numerator": 0,
+        "denominator": 0
+      },
+      "arguments": {
+        "numerator": 0,
+        "denominator": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "visible-stats",
+      "group": "readonly",
+      "checks": {},
+      "reasons": [
+        "缺少聊天模型配置"
+      ],
+      "outcome": "not_executed"
+    },
+    {
+      "id": "my-todos",
+      "group": "readonly",
+      "checks": {},
+      "reasons": [
+        "缺少聊天模型配置"
+      ],
+      "outcome": "not_executed"
+    }
+  ]
+}

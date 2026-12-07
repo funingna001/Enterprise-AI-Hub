@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "run_id": "10f03ff236ed4e038fdabf3ea1ec98e5",
+  "dataset_sha256": "9a61ac5c825efd811b470a5ff8b2d217a0e092a91cfa28b48eb09b5e46a141b8",
+  "summary": {
+    "hit": {
+      "numerator": 5,
+      "denominator": 5,
+      "rate": 1.0
+    },
+    "citation_correct": {
+      "numerator": 5,
+      "denominator": 5,
+      "rate": 1.0
+    },
+    "refusal_correct": {
+      "numerator": 2,
+      "denominator": 2,
+      "rate": 1.0
+    },
+    "failures": 0,
+    "cases": 7,
+    "latency_ms": {
+      "median": 53.90429962426424,
+      "samples": 7
+    },
+    "query_usage": {
+      "calls": {
+        "total": 7,
+        "known_cases": 7,
+        "all_cases": 7
+      },
+      "tokens": {
+        "total": 68,
+        "known_cases": 7,
+        "all_cases": 7
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "travel-deadline",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 41.47680010646582,
+      "usage": {
+        "calls": 1,
+        "tokens": 13
+      }
+    },
+    {
+      "id": "travel-receipts",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 59.32909995317459,
+      "usage": {
+        "calls": 1,
+        "tokens": 8
+      }
+    },
+    {
+      "id": "server-room-visitor",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 40.79979984089732,
+      "usage": {
+        "calls": 1,
+        "tokens": 10
+      }
+    },
+    {
+      "id": "equipment-inventory",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 61.50850001722574,
+      "usage": {
+        "calls": 1,
+        "tokens": 15
+      }
+    },
+    {
+      "id": "monitor-loan",
+      "expected_status": "answered",
+      "status": "answered",
+      "hit": true,
+      "citation_correct": true,
+      "refusal_correct": null,
+      "error_type": null,
+      "elapsed_ms": 60.9283996745944,
+      "usage": {
+        "calls": 1,
+        "tokens": 9
+      }
+    },
+    {
+      "id": "mars-temperature",
+      "expected_status": "insufficient",
+      "status": "insufficient",
+      "hit": null,
+      "citation_correct": null,
+      "refusal_correct": true,
+      "error_type": null,
+      "elapsed_ms": 38.64719998091459,
+      "usage": {
+        "calls": 1,
+        "tokens": 6
+      }
+    },
+    {
+      "id": "travel-digital-currency",
+      "expected_status": "insufficient",
+      "status": "insufficient",
+      "hit": null,
+      "citation_correct": null,
+      "refusal_correct": true,
+      "error_type": null,
+      "elapsed_ms": 53.90429962426424,
+      "usage": {
+        "calls": 1,
+        "tokens": 7
+      }
+    }
+  ]
+}

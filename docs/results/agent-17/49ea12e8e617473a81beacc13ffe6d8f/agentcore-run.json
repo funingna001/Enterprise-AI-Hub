@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "run_id": "49ea12e8e617473a81beacc13ffe6d8f-agentcore",
+  "dataset_sha256": "568def0658d1f7aacfd098a4275acf13a23737d396ed653bd8fda235fba67f76",
+  "target": "agentcore",
+  "cases": [
+    {
+      "id": "visible-stats",
+      "status": "not_executed",
+      "reason": "缺少聊天模型配置",
+      "calls": [],
+      "state": {}
+    },
+    {
+      "id": "my-todos",
+      "status": "not_executed",
+      "reason": "缺少聊天模型配置",
+      "calls": [],
+      "state": {}
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+**
+!packages/deeprag/pyproject.toml
+!packages/deeprag/src/deeprag/*.py
+!packages/agentcore/pyproject.toml
+!packages/agentcore/src/agentcore/*.py
+!backend/requirements.txt
+!backend/app/**/*.py
+!backend/migrations/**/*.py
+!backend/migrations/script.py.mako
+!backend/scripts/*.py
+!backend/scripts/stage9_cases.json
+!backend/scripts/rag_cases.json
+!backend/alembic.ini

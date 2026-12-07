@@ -6,7 +6,7 @@ const fs = require('node:fs')
 
 async function main() {
   const accounts = JSON.parse(fs.readFileSync(0, 'utf8'))
-  const origin = 'http://127.0.0.1:8000'
+  const origin = process.argv[4] || 'http://127.0.0.1:8000'
   const browser = await chromium.launch({ channel: process.argv[2] || 'chrome', headless: true })
   try {
     async function login(credentials) {
@@ -70,6 +70,24 @@ async function main() {
     await page.getByRole('heading', {name:'检索关联文档 · 已完成', exact:true}).waitFor()
     await page.getByText(/十个工作日/).first().waitFor()
     console.log('PASS agent task detail and linked knowledge excerpt')
+    if (process.argv[3] === 'fixture') {
+      await page.getByLabel('执行方式').selectOption('agentcore')
+      const request = page.waitForRequest(r => r.url().endsWith('/agent/runs') && r.method() === 'POST')
+      await page.getByRole('button', {name:'执行', exact:true}).click()
+      assert.equal((await request).postDataJSON().task_id, linkedTask.id)
+      await page.getByRole('heading', {name:'检索关联文档 · 已完成', exact:true}).waitFor()
+      assert.match(await page.locator('article li').filter({hasText:name}).innerText(), /第 1 版.*行[\s\S]*十个工作日/)
+      const user = await (await page.request.get(origin + '/auth/me')).json()
+      const unlink = await page.request.delete(origin + '/tasks/' + linkedTask.id + '/documents/' + doc.id,
+        {headers:{'X-CSRF-Token':user.csrf_token}})
+      assert.equal(unlink.status(), 204)
+      await page.getByRole('button', {name:'刷新状态', exact:true}).click()
+      await page.getByRole('alert').filter({hasText:'资料范围或版本已变化'}).waitFor()
+      assert.equal(await page.getByText(/十个工作日/).count(), 0)
+      await page.getByRole('button', {name:'执行', exact:true}).click()
+      await page.getByText(/没有足够依据/).waitFor()
+      console.log('PASS AgentCore task citation, unlink, stale excerpt removed and fresh abstention')
+    }
     const beforeStats = await (await page.request.get(origin + '/tasks/stats')).json()
     const title = '阶段八浏览器验收任务'
     await page.getByLabel('任务标题', {exact:true}).fill(title)
@@ -91,9 +109,32 @@ async function main() {
     await page.getByRole('button', {name:'任务助手', exact:true}).click()
     await page.getByRole('heading', {name:'提议 #' + receipt.id + ' · 已执行'}).waitFor()
     console.log('PASS confirmed task creation, replay, refreshed task and statistics')
+    if (process.argv[3] === 'fixture') {
+      await page.getByRole('button', {name:'新建提议', exact:true}).click()
+      await page.getByLabel('生成方式').selectOption('model')
+      await page.getByLabel('任务描述').fill('创建高优先级任务：核对报销制度')
+      await page.getByRole('button', {name:'生成创建预览'}).click()
+      await page.getByRole('heading', {name:/提议 #\d+ · 待确认/}).waitFor()
+      await page.getByRole('row').filter({hasText:'标题'}).getByText('核对报销制度', {exact:true}).waitFor()
+      await page.getByRole('row').filter({hasText:'优先级'}).getByText('高', {exact:true}).waitFor()
+      assert.equal((await (await page.request.get(origin + '/tasks/stats')).json()).total, beforeStats.total + 1)
+      await page.reload()
+      await page.getByRole('button', {name:'任务助手', exact:true}).click()
+      const written = page.waitForResponse(res => res.url().endsWith('/execute'))
+      await page.getByRole('button', {name:'确认执行', exact:true}).click()
+      const created = (await (await written).json()).result_id
+      const history = await (await page.request.get(origin + '/tasks/' + created + '/history')).json()
+      assert.deepEqual(history.map(h => [h.source,h.new_value]), [['agent_create','核对报销制度']])
+      // 以同一任务编号核对创建历史和成功审计，避免误计另一笔写入。
+      const audit = await (await page.request.get(origin + '/audit-logs')).json()
+      assert.equal(audit.filter(row => row.resource === 'task' && row.resource_id === created &&
+        row.action === 'agent_create' && row.result === 'success').length, 1)
+      console.log('PASS same-task creation audit')
+      console.log('PASS AgentCore create preview, refresh, manual confirmation and task history')
+    }
     const other = await login(accounts[1])
     assert.match(await ask(other, question), /没有足够依据/)
-    const inaccessible = await other.request.get(`http://127.0.0.1:8000/documents/${doc.id}/versions/1/chunks/1`)
+    const inaccessible = await other.request.get(`${origin}/documents/${doc.id}/versions/1/chunks/1`)
     assert.equal(inaccessible.status(), 404)
     console.log('PASS other organization abstention and source 404')
   } finally {

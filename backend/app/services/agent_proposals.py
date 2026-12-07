@@ -62,6 +62,12 @@ def fingerprint(row):
 
 
 def submit(session, actor, payload):
+    row = submit_in_transaction(session, actor, payload)
+    session.commit()
+    return row
+
+
+def submit_in_transaction(session, actor, payload):
     intent = payload.intent.model_dump(mode="json")
     row = session.scalar(select(Proposal).where(Proposal.actor_id == actor.id,
         Proposal.organization_id == actor.organization_id, Proposal.request_id == str(payload.request_id)))
@@ -82,7 +88,6 @@ def submit(session, actor, payload):
     session.add(row)
     session.flush()
     transition(session, row, "pending")
-    session.commit()
     return row
 
 

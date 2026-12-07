@@ -7,7 +7,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from app.core.security import utc_now
 from app.models.agent import AgentRun, AgentStep
-from app.services import agent_tools, identity
+from app.services import agent_tools, identity, tasks
+from app.services.authorization import require
 
 MAX_STEPS = 3
 TIMEOUT_SECONDS = 90
@@ -24,15 +25,29 @@ def plan(question, task_id):
     raise HTTPException(422, "支持查询我的待办、统计可见任务进度，或填写任务编号检索关联资料")
 
 
-def reserve(session, actor, payload):
-    fingerprint = hashlib.sha256(f"{payload.task_id}\0{payload.question.strip()}".encode()).hexdigest()
+def reserve(session, actor, payload, settings=None):
+    key = f"{payload.task_id}\0{payload.question.strip()}"
+    # 保留旧规则运行的指纹，已有请求仍能幂等重试。
+    if payload.planner == "agentcore":
+        if payload.purpose == "create_proposal":
+            require(actor, "tasks:create")
+            key = "create_proposal\0" + key
+        if payload.task_id is not None:
+            tasks.get_task(session, actor, payload.task_id)
+        key = "agentcore\0" + key
+    fingerprint = hashlib.sha256(key.encode()).hexdigest()
     previous = session.scalar(select(AgentRun).where(
         AgentRun.actor_id == actor.id, AgentRun.request_id == str(payload.request_id)))
     if previous:
         if previous.fingerprint != fingerprint:
             raise HTTPException(409, "请求编号已用于其他问题")
         return previous.id, False
-    tools = plan(payload.question, payload.task_id)
+    if payload.planner == "agentcore":
+        if not settings or not settings.rag_chat_url or not settings.rag_chat_model:
+            raise HTTPException(503, "AgentCore 需要配置聊天模型地址和模型名")
+        tools = []
+    else:
+        tools = plan(payload.question, payload.task_id)
     record = AgentRun(actor_id=actor.id, request_id=str(payload.request_id), fingerprint=fingerprint,
                       started_at=utc_now(), state="queued", task_id=payload.task_id)
     session.add(record)
@@ -63,28 +78,15 @@ def read(session, actor, run_id):
     steps = session.scalars(select(AgentStep).where(AgentStep.run_id == run_id).order_by(AgentStep.ordinal)).all()
     # Results are revalidated against current permissions on every read.
     if record.task_id:
-        from app.services import tasks
         tasks.get_task(session, actor, record.task_id)
     results = {}
     for step in steps:
         if step.state != "completed":
             continue
-        from app.services import tasks
-        from app.schemas.task import TaskFilters, TaskListQuery
-        if step.tool == "my_tasks" and actor.employee_id:
-            results[step.id] = [item.model_dump(mode="json") for item in tasks.list_tasks(
-                session, actor, TaskListQuery(assignee_id=actor.employee_id, status="todo", limit=20))]
-        elif step.tool == "task_stats":
-            results[step.id] = tasks.get_task_stats(session, actor, TaskFilters()).model_dump(mode="json")
-        elif step.tool == "task_detail":
+        if step.tool == "task_detail":
             results[step.id] = tasks.get_task(session, actor, record.task_id).model_dump(mode="json")
-        elif step.tool == "knowledge_search":
-            from app.models import RagRequest
-            from app.services.rag_retrieval import materialize
-            receipt = session.scalar(select(RagRequest).where(RagRequest.actor_id == actor.id,
-                RagRequest.request_id == step.summary.get("request_id")))
-            if receipt and receipt.state == "done":
-                results[step.id] = materialize(session, actor, record.task_id, receipt.spans).model_dump(mode="json")
+        elif step.tool in {"task_stats", "knowledge_search"} or (step.tool == "my_tasks" and actor.employee_id):
+            results[step.id] = agent_tools.read_result(step.tool, step.summary or {}, session, actor, record.task_id)
     return {"id": record.id, "state": record.state, "error": record.error,
             "steps": [{"tool": step.tool, "state": step.state, "elapsed_ms": step.elapsed_ms,
                        "summary": step.summary, "result": results.get(step.id)} for step in steps]}

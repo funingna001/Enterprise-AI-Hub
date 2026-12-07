@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "run_id": "10f03ff236ed4e038fdabf3ea1ec98e5",
+  "started_at": "2026-12-03T02:38:40.496300+00:00",
+  "dataset_sha256": "9a61ac5c825efd811b470a5ff8b2d217a0e092a91cfa28b48eb09b5e46a141b8",
+  "configuration": {
+    "target": "deeprag.local_index",
+    "retrieval": "cosine",
+    "answer_model": "extract-v1",
+    "model": "qwen3-embedding:0.6b",
+    "dimension": 1024,
+    "top_k": 5,
+    "min_score": 0.55,
+    "indexed_chunks": 4,
+    "index_usage": {
+      "calls": 1,
+      "tokens": 141
+    }
+  },
+  "cases": [
+    {
+      "id": "travel-deadline",
+      "elapsed_ms": 41.47680010646582,
+      "status": "answered",
+      "answer": "差旅报销申请必须在返程后十个工作日内提交。",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 0.8927966813370456,
+          "path": "差旅.md",
+          "section": "报销",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 报销\n差旅报销申请必须在返程后十个工作日内提交。"
+        },
+        {
+          "rank": 2,
+          "score": 0.5513667691617621,
+          "path": "差旅.md",
+          "section": "凭证",
+          "line_start": 4,
+          "line_end": 5,
+          "text": "# 凭证\n报销凭证应附电子发票和行程单。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "差旅.md",
+          "section": "报销",
+          "line_start": 2,
+          "line_end": 2,
+          "text": "差旅报销申请必须在返程后十个工作日内提交。"
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "tokens": 13
+      },
+      "error": null
+    },
+    {
+      "id": "travel-receipts",
+      "elapsed_ms": 59.32909995317459,
+      "status": "answered",
+      "answer": "报销凭证应附电子发票和行程单。",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 0.7811109561511097,
+          "path": "差旅.md",
+          "section": "凭证",
+          "line_start": 4,
+          "line_end": 5,
+          "text": "# 凭证\n报销凭证应附电子发票和行程单。"
+        },
+        {
+          "rank": 2,
+          "score": 0.5570140127686134,
+          "path": "差旅.md",
+          "section": "报销",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 报销\n差旅报销申请必须在返程后十个工作日内提交。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "差旅.md",
+          "section": "凭证",
+          "line_start": 5,
+          "line_end": 5,
+          "text": "报销凭证应附电子发票和行程单。"
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "tokens": 8
+      },
+      "error": null
+    },
+    {
+      "id": "server-room-visitor",
+      "elapsed_ms": 40.79979984089732,
+      "status": "answered",
+      "answer": "机房访客入场前必须在前台登记并领取蓝色访客证。",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 0.8024242218542487,
+          "path": "机房.md",
+          "section": "访客登记",
+          "line_start": 1,
+          "line_end": 2,
+          "text": "# 访客登记\n机房访客入场前必须在前台登记并领取蓝色访客证。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "机房.md",
+          "section": "访客登记",
+          "line_start": 2,
+          "line_end": 2,
+          "text": "机房访客入场前必须在前台登记并领取蓝色访客证。"
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "tokens": 10
+      },
+      "error": null
+    },
+    {
+      "id": "equipment-inventory",
+      "elapsed_ms": 61.50850001722574,
+      "status": "answered",
+      "answer": "设备退还后，仓管员应在两个工作日内更新库存记录。",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 0.5708555886893556,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 4,
+          "line_end": 4,
+          "text": "设备退还后，仓管员应在两个工作日内更新库存记录。"
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "tokens": 15
+      },
+      "error": null
+    },
+    {
+      "id": "monitor-loan",
+      "elapsed_ms": 60.9283996745944,
+      "status": "answered",
+      "answer": "外接显示器借用期限为十四天，到期须归还或申请续借。",
+      "candidates": [
+        {
+          "rank": 1,
+          "score": 0.5575468106967056,
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 1,
+          "line_end": 6,
+          "text": "# 设备领用规则\n设备领用申请须由所在部门的设备管理员审核。\n领取笔记本电脑时必须在设备登记表填写序列号。\n设备退还后，仓管员应在两个工作日内更新库存记录。\n设备维修期间需要备用电脑的员工应提交临时借用单。\n外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "citations": [
+        {
+          "path": "设备领用.md",
+          "section": "设备领用规则",
+          "line_start": 6,
+          "line_end": 6,
+          "text": "外接显示器借用期限为十四天，到期须归还或申请续借。"
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "tokens": 9
+      },
+      "error": null
+    },
+    {
+      "id": "mars-temperature",
+      "elapsed_ms": 38.64719998091459,
+      "status": "insufficient",
+      "answer": "资料中没有足够依据回答这个问题。",
+      "candidates": [],
+      "citations": [],
+      "usage": {
+        "calls": 1,
+        "tokens": 6
+      },
+      "error": null
+    },
+    {
+      "id": "travel-digital-currency",
+      "elapsed_ms": 53.90429962426424,
+      "status": "insufficient",
+      "answer": "资料中没有足够依据回答这个问题。",
+      "candidates": [],
+      "citations": [],
+      "usage": {
+        "calls": 1,
+        "tokens": 7
+      },
+      "error": null
+    }
+  ]
+}

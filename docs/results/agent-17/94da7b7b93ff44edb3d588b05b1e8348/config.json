@@ -1,0 +1,17 @@
+{
+  "comparison_id": "94da7b7b93ff44edb3d588b05b1e8348",
+  "started_at": "2026-12-06T09:38:25.257860+00:00",
+  "fixture": "two-orgs-bound-owner-v1",
+  "source_sha256": "fc8fabf2d7bab0aa0ff02569357381a01201382ae763c5fc21394e9cb1c5568b",
+  "database": "isolated MySQL",
+  "readonly_tools": [
+    "my_tasks",
+    "task_stats"
+  ],
+  "actor": "owner",
+  "timeout_seconds": 90,
+  "max_tool_calls": 3,
+  "chat_model": "deepseek-flash",
+  "model_timeout_seconds": 30,
+  "token_price": null
+}

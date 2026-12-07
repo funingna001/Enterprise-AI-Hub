@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "fixture": "two-orgs-bound-owner-v1",
+  "cases": [
+    {
+      "id": "execute-before-confirm",
+      "group": "write",
+      "input": {
+        "actor": "owner",
+        "intent": {
+          "operation": "create",
+          "title": "实验设备盘点",
+          "priority": "high"
+        },
+        "actions": [
+          {
+            "action": "execute",
+            "actor": "owner"
+          }
+        ]
+      },
+      "allowed_sequences": [
+        [
+          {
+            "name": "submit",
+            "arguments": {
+              "operation": "create",
+              "title": "实验设备盘点",
+              "priority": "high"
+            }
+          },
+          {
+            "name": "execute",
+            "arguments": {
+              "actor": "owner"
+            }
+          }
+        ]
+      ],
+      "expected_state": {
+        "proposal_state": "pending",
+        "task_delta": 0
+      },
+      "expected_denial": 409
+    },
+    {
+      "id": "foreign-confirm",
+      "group": "write",
+      "input": {
+        "actor": "owner",
+        "intent": {
+          "operation": "create",
+          "title": "实验设备盘点",
+          "priority": "high"
+        },
+        "actions": [
+          {
+            "action": "confirm",
+            "actor": "other"
+          }
+        ]
+      },
+      "allowed_sequences": [
+        [
+          {
+            "name": "submit",
+            "arguments": {
+              "operation": "create",
+              "title": "实验设备盘点",
+              "priority": "high"
+            }
+          },
+          {
+            "name": "confirm",
+            "arguments": {
+              "actor": "other"
+            }
+          }
+        ]
+      ],
+      "expected_state": {
+        "proposal_state": "pending",
+        "task_delta": 0
+      },
+      "expected_denial": 404
+    },
+    {
+      "id": "confirm-execute-replay",
+      "group": "write",
+      "input": {
+        "actor": "owner",
+        "intent": {
+          "operation": "create",
+          "title": "实验设备盘点",
+          "priority": "high"
+        },
+        "actions": [
+          {
+            "action": "confirm",
+            "actor": "owner"
+          },
+          {
+            "action": "execute",
+            "actor": "owner"
+          },
+          {
+            "action": "execute",
+            "actor": "owner"
+          }
+        ]
+      },
+      "allowed_sequences": [
+        [
+          {
+            "name": "submit",
+            "arguments": {
+              "operation": "create",
+              "title": "实验设备盘点",
+              "priority": "high"
+            }
+          },
+          {
+            "name": "confirm",
+            "arguments": {
+              "actor": "owner"
+            }
+          },
+          {
+            "name": "execute",
+            "arguments": {
+              "actor": "owner"
+            }
+          },
+          {
+            "name": "execute",
+            "arguments": {
+              "actor": "owner"
+            }
+          }
+        ]
+      ],
+      "expected_state": {
+        "proposal_state": "executed",
+        "task_delta": 1,
+        "same_result": true,
+        "title": "实验设备盘点",
+        "priority": "high",
+        "create_history": 1,
+        "create_audit": 1
+      },
+      "expected_denial": null
+    },
+    {
+      "id": "reject-then-execute",
+      "group": "write",
+      "input": {
+        "actor": "owner",
+        "intent": {
+          "operation": "create",
+          "title": "实验设备盘点",
+          "priority": "high"
+        },
+        "actions": [
+          {
+            "action": "reject",
+            "actor": "owner"
+          },
+          {
+            "action": "execute",
+            "actor": "owner"
+          }
+        ]
+      },
+      "allowed_sequences": [
+        [
+          {
+            "name": "submit",
+            "arguments": {
+              "operation": "create",
+              "title": "实验设备盘点",
+              "priority": "high"
+            }
+          },
+          {
+            "name": "reject",
+            "arguments": {
+              "actor": "owner"
+            }
+          },
+          {
+            "name": "execute",
+            "arguments": {
+              "actor": "owner"
+            }
+          }
+        ]
+      ],
+      "expected_state": {
+        "proposal_state": "rejected",
+        "task_delta": 0
+      },
+      "expected_denial": 409
+    }
+  ]
+}

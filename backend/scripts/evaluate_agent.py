@@ -73,3 +73,8 @@ def run_agent_cases():
         record("本人拒绝后尝试执行", ["rejected", 409, 0],
                [decision.json().get("state"), blocked.status_code, total() - before], started)
     return {"passed": sum(row["passed"] for row in rows), "total": len(rows), "cases": rows}
+
+
+if __name__ == "__main__":
+    from scripts.agent_business import main
+    raise SystemExit(main())

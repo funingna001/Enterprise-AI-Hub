@@ -1,0 +1,12 @@
+[build-system]
+requires = ["flit_core==3.12.0"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "deeprag"
+version = "0.2.0"
+description = "Local document retrieval with source coordinates for Enterprise AI Hub"
+requires-python = ">=3.12"
+
+[project.scripts]
+deeprag = "deeprag.cli:main"

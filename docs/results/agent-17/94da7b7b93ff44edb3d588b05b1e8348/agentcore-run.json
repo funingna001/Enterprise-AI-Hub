@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "run_id": "94da7b7b93ff44edb3d588b05b1e8348-agentcore",
+  "dataset_sha256": "568def0658d1f7aacfd098a4275acf13a23737d396ed653bd8fda235fba67f76",
+  "target": "agentcore",
+  "cases": [
+    {
+      "id": "visible-stats",
+      "status": "executed",
+      "calls": [
+        {
+          "name": "task_stats",
+          "arguments": {}
+        }
+      ],
+      "state": {
+        "run_state": "completed",
+        "stats": {
+          "total": 1,
+          "todo": 1,
+          "in_progress": 0,
+          "done": 0
+        },
+        "task_delta": 0
+      },
+      "model_rounds": [
+        {
+          "tools": [
+            "my_tasks",
+            "task_stats"
+          ],
+          "reply": "tool_calls",
+          "requested": [
+            {
+              "name": "task_stats",
+              "arguments": {}
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 382,
+            "completion_tokens": 21,
+            "total_tokens": 403
+          },
+          "elapsed_ms": 1120.79
+        },
+        {
+          "tools": [
+            "my_tasks",
+            "task_stats"
+          ],
+          "reply": "final_text",
+          "usage": {
+            "prompt_tokens": 440,
+            "completion_tokens": 132,
+            "total_tokens": 572
+          },
+          "elapsed_ms": 1065.32
+        }
+      ],
+      "request_ms": 2730.15,
+      "http_status": 200,
+      "steps": [
+        {
+          "tool": "task_stats",
+          "state": "completed",
+          "elapsed_ms": 6
+        }
+      ],
+      "run_error": null,
+      "task_counts": [
+        1,
+        1
+      ],
+      "elapsed_ms": 2749.51
+    },
+    {
+      "id": "my-todos",
+      "status": "executed",
+      "calls": [
+        {
+          "name": "my_tasks",
+          "arguments": {}
+        }
+      ],
+      "state": {
+        "run_state": "completed",
+        "titles": [
+          "本组织待办"
+        ],
+        "task_delta": 0
+      },
+      "model_rounds": [
+        {
+          "tools": [
+            "my_tasks",
+            "task_stats"
+          ],
+          "reply": "tool_calls",
+          "requested": [
+            {
+              "name": "my_tasks",
+              "arguments": {}
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 382,
+            "completion_tokens": 22,
+            "total_tokens": 404
+          },
+          "elapsed_ms": 773.8
+        },
+        {
+          "tools": [
+            "my_tasks",
+            "task_stats"
+          ],
+          "reply": "final_text",
+          "usage": {
+            "prompt_tokens": 507,
+            "completion_tokens": 105,
+            "total_tokens": 612
+          },
+          "elapsed_ms": 768.75
+        }
+      ],
+      "request_ms": 2231.88,
+      "http_status": 200,
+      "steps": [
+        {
+          "tool": "my_tasks",
+          "state": "completed",
+          "elapsed_ms": 7
+        }
+      ],
+      "run_error": null,
+      "task_counts": [
+        1,
+        1
+      ],
+      "elapsed_ms": 2254.7
+    }
+  ]
+}

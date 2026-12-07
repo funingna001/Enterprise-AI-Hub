@@ -1,8 +1,8 @@
 import logging
-import re
 from datetime import timedelta
 from uuid import uuid4
 
+import deeprag
 from sqlalchemy import and_, or_, select, update
 from app.core.security import utc_now
 from app.models.document import Document, Version
@@ -12,46 +12,11 @@ LEASE = timedelta(minutes=3)
 
 
 def split_document(raw, filename, max_chars=1000):
-    if max_chars < 1:
-        raise ValueError("max_chars must be positive")
-    pieces = []
-    headings = []
-    lines = []
-    length = 0
-    start = end = 1
-
-    def flush():
-        if lines:
-            pieces.append(dict(body="\n".join(lines), line_start=start, line_end=end, section=" / ".join(headings)))
-            lines.clear()
-            if len(pieces) > 8192:
-                raise ProcessingError("片段超过 8192 个，请拆分文档")
-
-    for number, line in enumerate(raw.decode("utf-8-sig").splitlines(), 1):
-        line = line.strip()
-        heading = re.match(r"^(#{1,6})\s+(.+)$", line) if filename.lower().endswith(".md") else None
-        if heading or not line:
-            flush()
-            length = 0
-            if heading:
-                depth = len(heading[1])
-                headings[depth-1:] = []
-                headings.extend([""] * (depth - 1 - len(headings)))
-                headings.append(heading[2][:200])
-        for offset in range(0, len(line), max_chars):
-            part = line[offset:offset+max_chars]
-            if length + len(part) + 1 > max_chars:
-                flush()
-                length = 0
-            if not lines:
-                start = number
-            end = number
-            lines.append(part)
-            length += len(part) + 1
-    flush()
-    if not pieces:
-        raise ProcessingError("文档没有可切分的文本")
-    return pieces
+    try:
+        return deeprag.split_document(raw, filename, max_chars)
+    except deeprag.ChunkingError as error:
+        # worker 只向用户展示已知处理错误，保留原有异常类型和具体原因。
+        raise ProcessingError(str(error)) from error
 
 
 def process_one(factory, provider: Embeddings, index: IndexStore, *, document_id=None, chunk_chars=1000):
